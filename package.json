@@ -1,0 +1,49 @@
+{
+  "name": "dsh-wish",
+  "version": "0.1.0",
+  "description": "许愿式实现：用具体场景问清愿望，落成愿望单，再按切片实现并用真实证据收尾。",
+  "license": "MIT",
+  "author": "wyzsos2010",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wyzsos2010/dsh-wish.git"
+  },
+  "homepage": "https://github.com/wyzsos2010/dsh-wish#readme",
+  "bugs": {
+    "url": "https://github.com/wyzsos2010/dsh-wish/issues"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "wish",
+    "requirements",
+    "workflow"
+  ],
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "core.js",
+    "store.js",
+    "skill.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test core.test.js index.test.js"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Wish-driven Build",
+    "description": "Turns a vague wish into something you can accept. The wish tool and wish-flow playbook ask you one concrete scenario card at a time (highest risk and widest disagreement first; your own written answer wins), settle it into .wish/<id>/WISH.md in the current project, and start touching code only after you explicitly say to begin. Work then proceeds in vertical slices: a failing check first, the smallest implementation, real command output recorded as evidence, auto-finish when every slice passes. Trigger by telling the model what you wish for; resume with 'continue the last wish' and the model reads it back with wish status. Data stays in the project's .wish/ directory, no network. Limits: the choice-is-not-permission rule is enforced by guidance and state, not by a permission system; without pstack or the deck skills enabled the playbook falls back to its built-in structure. Disabling the plugin removes the guidance, the wish tool and the wish-flow skill; existing wish files remain."
+  }
+}
