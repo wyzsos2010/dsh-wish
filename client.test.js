@@ -143,9 +143,17 @@ function mountClient(opts = {}) {
   const actx = { get: (k) => k === 'conversation' ? conversation : undefined }
   const conversation = { input: { for: (a) => { assert.equal(a, actx, '从会话作用域取输入框'); return inputFace } }, send: (text) => state.send(text) }
   const sessions = { scope: (id) => id === 's1' ? actx : undefined }
+  const paneNode = opts.pane ? (typeof opts.pane.getBoundingClientRect === 'function' ? opts.pane : { getBoundingClientRect: () => opts.pane }) : null
   const sandbox = {
-    window: { addEventListener: addL(windows), removeEventListener: remL(windows), __ModuleLoader__: null },
-    document: { visibilityState: 'visible', body: {}, addEventListener: addL(docs), removeEventListener: remL(docs) },
+    window: { innerWidth: opts.viewport?.width || 1603, innerHeight: opts.viewport?.height || 1028, addEventListener: addL(windows), removeEventListener: remL(windows), __ModuleLoader__: null },
+    document: {
+      visibilityState: 'visible', body: {}, addEventListener: addL(docs), removeEventListener: remL(docs),
+      querySelector: (sel) => {
+        if (sel === '[data-wish-strip]') return paneNode ? { closest: (s) => s === '[data-conversation-content]' ? paneNode : null } : null
+        if (sel === '[data-conversation-content]') return paneNode
+        return null
+      },
+    },
     fetch: (url, o = {}) => {
       fetches.push({ url: String(url), opts: o })
       if (String(url).startsWith('api/wish/authorize')) return Promise.resolve({ json: () => Promise.resolve(state.authorize(JSON.parse(o.body || '{}'))) })
@@ -648,4 +656,342 @@ test('开始做返回失败时如实提示、仍停在该一步；没有 session
   assert.equal(primary(strip).props.disabled, false, '失败后可以再点')
   assert.equal(env.renderEntry(''), null)
   assert.equal(env.renderStrip(''), null)
+})
+
+test('弹层定位：右侧胶囊右对齐、左侧胶囊左对齐、太窄时夹在视口内，箭头不越界', () => {
+  const env = mountClient({ board: null })
+  const place = env.entries['conversation.input.left'].Comp.__placePopover
+  assert.equal(typeof place, 'function')
+  // 真实界面里偏右的胶囊：右对齐往左展开，离左边界还很远
+  const rightPill = place({ left: 800, right: 912 }, 392, 1204)
+  assert.equal(rightPill.left, 912 + 8 - 392 - 800, '弹层右缘贴胶囊右缘 + 8')
+  assert.ok(rightPill.arrow > 280 && rightPill.arrow < 392 - 14, '箭头在弹层内、指向胶囊中线')
+  // 偏左的胶囊：右对齐会超出左边界，改为左对齐
+  const leftPill = place({ left: 20, right: 132 }, 392, 1204)
+  assert.equal(leftPill.left, -8, '左对齐贴胶囊左缘 - 8')
+  assert.ok(leftPill.arrow > 14 && leftPill.arrow < 392 - 14)
+  // 视口很窄、胶囊夹在中间，左右对齐都放不下：夹在视口内，仍不超出左右边界
+  const vw = 420
+  const narrowWidth = vw - 40
+  const middle = place({ left: 100, right: 212 }, 392, vw)
+  assert.equal(100 + middle.left, 12, '被夹到左边距 12')
+  assert.ok(100 + middle.left + narrowWidth <= vw - 12, '不超出右边界（宽度被视口收窄）')
+  assert.ok(middle.arrow >= 14 && middle.arrow <= narrowWidth - 28, '箭头仍在弹层内')
+  // 宽度比 CSS 默认窄时用实际宽度
+  const narrow = place({ left: 400, right: 512 }, 300, 1000)
+  assert.equal(narrow.left, 512 + 8 - 300 - 400)
+  env.unmount()
+})
+
+test('看板完成态的勾看得见：浅绿底而不是与勾同色的 success-secondary；头部按钮与状态卡用统一语气', async () => {
+  const env = mountClient({ board: FIX.build })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  const dialog = all(env.renderStrip(), (n) => n.props?.role === 'dialog' && cls(n, 'dshw-board'))[0]
+  const ticks = all(dialog, (n) => n.type === 'span' && n.props?.['aria-hidden'] === true && n.props.children === '✓')
+  assert.ok(ticks.length >= 3, '已完成步骤显示勾')
+  for (const t of ticks) {
+    assert.match(t.props.style.background, /color-mix\(in srgb, var\(--dsw-alias-state-success-primary\)/, '完成态底色不能和勾同色')
+    assert.equal(t.props.style.color, 'var(--dsw-alias-state-success-primary)')
+  }
+  const refresh = buttonByText(dialog, '刷新')
+  const close = buttonByText(dialog, '关闭')
+  assert.ok(cls(refresh, 'dshw-pillbtn') && cls(close, 'dshw-pillbtn'), '头部按钮用圆角胶囊')
+  assert.equal(refresh.props.style, undefined, '不再用旧的内联方框样式')
+  const status = all(dialog, (n) => cls(n, 'dshw-status'))[0]
+  assert.ok(status, '状态卡带语气类')
+  assert.equal(status.props['data-tone'], 'brand')
+  env.unmount()
+  // 待开工状态卡是 warn 语气
+  const env2 = mountClient({ board: FIX.ready })
+  env2.renderStrip(); await flush()
+  let s2 = env2.renderStrip()
+  all(s2, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  const d2 = all(env2.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  assert.equal(all(d2, (n) => cls(n, 'dshw-status'))[0].props['data-tone'], 'warn')
+  env2.unmount()
+})
+
+test('有愿望时许愿条右侧有可见的「新愿望」＋按钮：只在输入框为空时起草，不覆盖草稿', async () => {
+  const env = mountClient({ board: FIX.ready })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  // 「…」菜单开着时点 ＋：也要收起菜单，不能留下悬空菜单
+  all(strip, (n) => n.type === 'button' && n.props['aria-label'] === '更多许愿操作')[0].props.onClick()
+  assert.equal(all(env.renderStrip(), (n) => cls(n, 'dshw-menu')).length, 1)
+  strip = env.renderStrip()
+  let add = all(strip, (n) => n.type === 'button' && n.props['aria-label'] === '新愿望')[0]
+  assert.ok(add, '许愿条上有新愿望按钮')
+  assert.ok(cls(add, 'dshw-add'))
+  add.props.onClick()
+  assert.deepEqual(env.inputCalls, [['setDraft', '我想再许一个新的愿望。'], ['focus']])
+  strip = env.renderStrip()
+  assert.match(text(notes(strip)[0]), /起草新愿望/)
+  assert.equal(all(strip, (n) => cls(n, 'dshw-menu')).length, 0, '点 ＋ 后菜单收起')
+  // 已有草稿时不覆盖，给提示
+  env.inputCalls.length = 0
+  env.inputState.draft = '我正在写别的事'
+  strip = env.renderStrip()
+  add = all(strip, (n) => n.type === 'button' && n.props['aria-label'] === '新愿望')[0]
+  add.props.onClick()
+  strip = env.renderStrip()
+  assert.equal(env.inputState.draft, '我正在写别的事')
+  assert.match(text(notes(strip)[0]), /已有草稿/)
+  env.unmount()
+})
+
+test('证据记录默认只显示最近 3 条，可展开全部再收起', async () => {
+  const r = core.newRecord(spec, { id: 'w-abcdef09', now: t0 })
+  r.phase = 'ready'; r.authorization = { at: t0, turn: 1 }; r.phase = 'build'
+  core.mergeTickets(r, [{ id: 'A', title: '能登录', check: 'node a.test.js', kind: 'feature' }], t0)
+  for (let i = 1; i <= 5; i++) core.recordEvidence(r, { ticketId: 'A', check: 'node a.test.js', observed: 'run ' + i + ' passed', pass: true }, t0)
+  const b = core.board(r)
+  assert.equal(b.evidence.length, 5)
+  const env = mountClient({ board: b })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  assert.match(text(all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]), /证据记录\s+5 条 · 通过 5 · 失败 0/, '标题行给出通过/失败统计')
+  const rows = () => {
+    const d = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+    return all(d, (n) => n.props?.['data-wish-evidence'] === '1')
+  }
+  assert.equal(rows().length, 3, '默认只显示最近 3 条')
+  let shown = text(rows())
+  assert.ok(shown.includes('run 5 passed'), '保留最新一条')
+  assert.ok(!shown.includes('run 2 passed'), '较早的折叠起来')
+  let btn = all(env.renderStrip(), (n) => n.props?.['data-wish-evidence-toggle'] === '1')[0]
+  assert.equal(btn.props['aria-expanded'], false)
+  assert.match(text(btn), /展开全部 5 条/)
+  btn.props.onClick()
+  assert.equal(rows().length, 5, '展开后全部显示')
+  btn = all(env.renderStrip(), (n) => n.props?.['data-wish-evidence-toggle'] === '1')[0]
+  assert.equal(btn.props['aria-expanded'], true)
+  assert.match(text(btn), /收起/)
+  btn.props.onClick()
+  assert.equal(rows().length, 3, '可以再收起')
+  env.unmount()
+})
+
+test('愿望底稿默认收起，展开后显示前提、野心、验尸预警、复用结论与设计规范', async () => {
+  const withPremises = core.normalizeOpen({ ...spec, title: '带底稿的愿望', premises: ['用户已有登录态'] })
+  const r = core.newRecord(withPremises, { id: 'w-abcdef10', now: t0 })
+  core.setAmbition(r, { multiplier: '5x', bigger: '团队版', bottleneck: '权限模型' }, t0)
+  core.addReuse(r, { need: '导出表格', searched: 'npm csv', decision: 'adapt', found: [{ name: 'SheetJS', url: 'https://example.com', fit: 'adapt' }], why: '成熟解析直接用' }, t0)
+  core.recordPremortem(r, { risks: [
+    { kind: 'technical', what: '内存翻倍', why: '一次性拼表', signal: '内存锯齿' },
+    { kind: 'product', what: '格式不符', why: '文案没说清', signal: '反馈集中问格式' },
+    { kind: 'engineering', what: '映射散落', why: '没有单一表', signal: '改一列动三处' },
+  ] }, t0)
+  core.recordDesign(r, { direction: '克制实用', signature: '导出按钮图标加文字', tokens: ['圆角 8px'], references: [], avoid: ['渐变按钮'] }, t0)
+  const env = mountClient({ board: core.board(r) })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  let dialog = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  let t = text(dialog)
+  assert.ok(t.includes('愿望底稿'))
+  for (const fact of ['前提 1 条', '风险 3 条', '复用调研 1 条', '设计规范', '野心 5x']) assert.ok(t.includes(fact), '摘要缺：' + fact)
+  assert.ok(!t.includes('用户已有登录态'), '默认收起，不展示底稿细节')
+  assert.ok(!t.includes('内存翻倍'))
+  let toggle = all(dialog, (n) => n.props?.['data-wish-dossier-toggle'] === '1')[0]
+  assert.equal(toggle.props['aria-expanded'], false)
+  toggle.props.onClick()
+  dialog = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  t = text(dialog)
+  for (const part of ['5x', '5 倍 · 做得更多', '团队版', '权限模型', '用户已有登录态', '技术', '内存翻倍', '内存锯齿', '成熟解析直接用', 'SheetJS', '需要适配', '克制实用', '导出按钮图标加文字', '圆角 8px', '渐变按钮']) assert.ok(t.includes(part), '展开后缺：' + part)
+  toggle = all(dialog, (n) => n.props?.['data-wish-dossier-toggle'] === '1')[0]
+  assert.equal(toggle.props['aria-expanded'], true)
+  toggle.props.onClick()
+  assert.ok(!text(all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]).includes('内存翻倍'), '可以再收起')
+  env.unmount()
+
+  const old = mountClient({ board: FIX.build })
+  old.renderEntry(); old.renderStrip(); await flush()
+  let oldStrip = old.renderStrip()
+  all(oldStrip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  const oldDialog = all(old.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  assert.equal(all(oldDialog, (n) => n.props?.['data-wish-dossier-toggle'] === '1').length, 0, '没有底稿的旧愿望不显示这个区块')
+  old.unmount()
+})
+
+test('禁用主按钮用中性灰而不是看起来还能点；失败态许愿条的主按钮用警示色', () => {
+  const src = fs.readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  assert.match(src, /\.dshw-cta:disabled\{background:var\(--dsw-alias-interactive-bg-hover\);color:var\(--dsw-alias-label-tertiary\);opacity:1/)
+  assert.match(src, /\.dshw-strip\[data-tone="error"\] \.dshw-cta\{background:var\(--dsw-alias-state-error-primary\)/)
+})
+
+test('看板头部新增下一步主操作与时间信息：点按钮关看板并执行，失败态按钮跟警示色', async () => {
+  let env = mountClient({ board: FIX.ready, authorize: () => { env.state.board = FIX.build; return { ok: true, authorized: true, phase: 'build' } } })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  let board = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  const meta = all(board, (n) => n.props?.['data-wish-meta'] === '1')[0]
+  assert.ok(meta, '看板显示创建时间')
+  assert.match(text(meta), /^创建 \d\d-\d\d \d\d:\d\d$/)
+  assert.ok(!text(meta).includes('授权'), '还没授权时不显示授权时间')
+  let cta = all(board, (n) => n.props?.['data-wish-board-primary'] !== undefined)[0]
+  assert.ok(cta, '看板头部有下一步主操作')
+  assert.match(text(cta), /开始做/)
+  assert.equal(cta.props['data-tone'], 'warn')
+  assert.equal(cta.props.disabled, undefined)
+  cta.props.onClick()
+  await flush(); await flush()
+  assert.equal(all(env.renderStrip(), (n) => cls(n, 'dshw-board')).length, 0, '点主操作后看板关闭')
+  assert.equal(env.posts().length, 1, '照常发起授权')
+  strip = env.renderStrip()
+  assert.match(text(notes(strip)[0]), /已开始/)
+  assert.ok(text(strip).includes('实现中'))
+  env.unmount()
+
+  env = mountClient({ board: FIX.build })
+  env.renderEntry(); env.renderStrip(); await flush()
+  strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  board = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  const meta2 = text(all(board, (n) => n.props?.['data-wish-meta'] === '1')[0])
+  assert.ok(meta2.includes('创建 ') && meta2.includes('授权 '), '有授权时间就一并显示')
+  cta = all(board, (n) => n.props?.['data-wish-board-primary'] !== undefined)[0]
+  assert.match(text(cta), /继续做下一片/)
+  cta.props.onClick()
+  strip = env.renderStrip()
+  assert.equal(all(strip, (n) => cls(n, 'dshw-board')).length, 0)
+  assert.deepEqual(env.inputCalls, [['setDraft', '继续做下一片。'], ['focus']])
+  assert.equal(env.sent.length, 0, '只起草不发送')
+  assert.match(text(notes(strip)[0]), /按发送就开始/)
+  env.unmount()
+
+  env = mountClient({ board: FIX.stalled })
+  env.renderEntry(); env.renderStrip(); await flush()
+  strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  board = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  cta = all(board, (n) => n.props?.['data-wish-board-primary'] !== undefined)[0]
+  assert.match(text(cta), /先核对前提/)
+  assert.equal(cta.props['data-tone'], 'error', '失败态看板主操作跟警示色')
+  env.unmount()
+})
+
+test('「…」菜单开着时点标题开看板：菜单先收起，关掉看板后不会悬空', async () => {
+  const env = mountClient({ board: FIX.build })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && n.props['aria-label'] === '更多许愿操作')[0].props.onClick()
+  strip = env.renderStrip()
+  assert.equal(all(strip, (n) => cls(n, 'dshw-menu')).length, 1)
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  strip = env.renderStrip()
+  const dialog = all(strip, (n) => cls(n, 'dshw-board'))[0]
+  assert.ok(dialog, '看板打开')
+  assert.equal(dialog.props.tabIndex, -1, '看板可接收初始焦点')
+  assert.equal(all(strip, (n) => cls(n, 'dshw-menu')).length, 0, '打开看板时收起菜单')
+  buttonByText(dialog, '关闭').props.onClick()
+  strip = env.renderStrip()
+  assert.equal(all(strip, (n) => cls(n, 'dshw-board')).length, 0)
+  assert.equal(all(strip, (n) => cls(n, 'dshw-menu')).length, 0, '关掉看板后没有悬空菜单')
+  env.unmount()
+})
+
+test('看板新增「范围与验收」：默认收起只给计数，展开显示用户故事、测试接缝与明确不做的事', async () => {
+  const fullSpec = core.normalizeOpen({
+    ...spec, title: '带范围说明的愿望',
+    stories: ['作为运营，我想一键导出筛选结果，以便月底汇总。'],
+    testing: ['页面点导出后下载的文件行数与筛选结果一致'],
+    nonGoals: ['不做定时自动发送', '不改现有筛选逻辑'],
+  })
+  const r = core.newRecord(fullSpec, { id: 'w-abcdef11', now: t0 })
+  const env = mountClient({ board: core.board(r) })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  let dialog = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  let t = text(dialog)
+  for (const fact of ['范围与验收', '用户故事 1 条', '测试接缝 1 条', '非目标 2 条']) assert.ok(t.includes(fact), '摘要缺：' + fact)
+  assert.ok(!t.includes('作为运营'), '默认收起，不展示故事细节')
+  assert.ok(!t.includes('不做定时自动发送'))
+  let toggle = all(dialog, (n) => n.props?.['data-wish-scope-toggle'] === '1')[0]
+  assert.equal(toggle.props['aria-expanded'], false)
+  toggle.props.onClick()
+  dialog = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  t = text(dialog)
+  for (const part of ['用户故事', '作为运营，我想一键导出筛选结果，以便月底汇总。', '测试接缝（在哪一层、通过什么接口观察、什么结果算对）', '页面点导出后下载的文件行数与筛选结果一致', '这次明确不做', '不做定时自动发送', '不改现有筛选逻辑']) assert.ok(t.includes(part), '展开后缺：' + part)
+  toggle = all(dialog, (n) => n.props?.['data-wish-scope-toggle'] === '1')[0]
+  assert.equal(toggle.props['aria-expanded'], true)
+  toggle.props.onClick()
+  assert.ok(!text(all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]).includes('作为运营'), '可以再收起')
+  env.unmount()
+
+  // 没有故事/测试接缝/非目标的旧愿望不显示这个区块
+  const old = mountClient({ board: FIX.build })
+  old.renderEntry(); old.renderStrip(); await flush()
+  let oldStrip = old.renderStrip()
+  all(oldStrip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  const oldDialog = all(old.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  assert.equal(all(oldDialog, (n) => n.props?.['data-wish-scope-toggle'] === '1').length, 0)
+  old.unmount()
+})
+
+test('看板遮罩按真实会话窗格定位：从许愿条往上找 data-conversation-content，量不到退回全窗口', async () => {
+  const pane = { top: 56, left: 360, width: 980, height: 900, right: 1340, bottom: 956 }
+  const env = mountClient({ board: FIX.build, pane, viewport: { width: 1603, height: 1028 } })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  assert.equal(typeof env.entries['conversation.input.dock'].Comp.__paneRect, 'function')
+  const measured = env.entries['conversation.input.dock'].Comp.__paneRect({ querySelector: (s) => s === '[data-conversation-content]' ? { getBoundingClientRect: () => pane } : null }, { innerWidth: 1603, innerHeight: 1028 })
+  assert.equal(JSON.stringify(measured), JSON.stringify({ top: 56, left: 360, width: 980, height: 900 }), '跨 vm 取到的普通对象按字段比较')
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  env.renderStrip()
+  strip = env.renderStrip()
+  const mask = all(strip, (n) => cls(n, 'dshw-mask'))[0]
+  assert.ok(mask, '看板以遮罩打开')
+  assert.equal(mask.props['data-wish-pane'], '1', '量到窗格')
+  assert.equal(JSON.stringify(mask.props.style), JSON.stringify({ '--dshw-pane-top': '56px', '--dshw-pane-left': '360px', '--dshw-pane-width': '980px', '--dshw-pane-height': '900px' }))
+  env.unmount()
+
+  // 量不到会话窗格（旧宿主/自检无布局）：不写变量，CSS 默认铺满视口
+  const old = mountClient({ board: FIX.build, pane: null })
+  old.renderEntry(); old.renderStrip(); await flush()
+  let oldStrip = old.renderStrip()
+  all(oldStrip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  old.renderStrip()
+  oldStrip = old.renderStrip()
+  const oldMask = all(oldStrip, (n) => cls(n, 'dshw-mask'))[0]
+  assert.equal(oldMask.props['data-wish-pane'], '0')
+  assert.equal(oldMask.props.style, undefined, '退回 CSS 默认的 inset:0 全窗口')
+  old.unmount()
+})
+
+test('看板轮询失败时保留旧数据并显示「正在显示上次结果」，恢复后提示消失', async () => {
+  const env = mountClient({ board: FIX.build })
+  env.renderEntry(); env.renderStrip(); await flush()
+  let strip = env.renderStrip()
+  all(strip, (n) => n.type === 'button' && cls(n, 'dshw-info'))[0].props.onClick()
+  let dialog = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  assert.equal(all(dialog, (n) => n.props?.['data-wish-stale'] === '1').length, 0, '正常时没有失败提示')
+  env.state.boardResponse = () => ({ ok: false, error: '会话不存在或已关闭' })
+  for (const fn of [...env.intervals.values()]) fn()
+  await flush()
+  strip = env.renderStrip()
+  dialog = all(strip, (n) => cls(n, 'dshw-board'))[0]
+  assert.ok(dialog, '读取失败时不关闭看板')
+  const stale = all(dialog, (n) => n.props?.['data-wish-stale'] === '1')[0]
+  assert.ok(stale, '显示陈旧数据提示')
+  assert.equal(stale.props.role, 'status')
+  assert.match(text(stale), /读取失败，正在显示上次结果/)
+  assert.ok(text(dialog).includes('纵向切片') && text(dialog).includes('订阅收银台'), '保留上次的看板数据')
+  env.state.boardResponse = null
+  for (const fn of [...env.intervals.values()]) fn()
+  await flush()
+  dialog = all(env.renderStrip(), (n) => cls(n, 'dshw-board'))[0]
+  assert.equal(all(dialog, (n) => n.props?.['data-wish-stale'] === '1').length, 0, '恢复后提示消失')
+  env.unmount()
+})
+
+test('窄栏规则写在真实样式里：容器查询阈值 560px，宽栏保持单行', () => {
+  const src = fs.readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  assert.match(src, /\.dshw-wrap\{[^}]*container-type:inline-size/)
+  assert.match(src, /@container \(max-width:560px\)\{\.dshw-main\{flex-wrap:wrap;row-gap:6px\}\.dshw-info\{flex:1 1 100%\}\.dshw-summary\{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:17px\}/)
+  assert.match(src, /\.dshw-mask\{position:fixed;top:var\(--dshw-pane-top,0px\);left:var\(--dshw-pane-left,0px\);width:var\(--dshw-pane-width,100vw\);height:var\(--dshw-pane-height,100vh\)/)
 })

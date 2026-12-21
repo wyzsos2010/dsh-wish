@@ -243,3 +243,47 @@ test('旧版记录里写成 done 的阶段，读进来按待验收对待，磁�
   assert.equal(body.board.phase, 'verify')
   assert.equal(body.board.phaseLabel, '待验收')
 })
+
+test('看板底稿：只读带出前提、野心、复用调研、事前验尸与设计规范，旧记录给空值', () => {
+  const old = core.board(core.newRecord(spec, { id: 'w-old', now: t0 }))
+  assert.deepEqual(old.premises, [])
+  assert.equal(old.ambition, null)
+  assert.deepEqual(old.reuse, [])
+  assert.equal(old.premortem, null)
+  assert.equal(old.design, null)
+
+  const withPremises = core.normalizeOpen({
+    ...spec, title: '带底稿的愿望', premises: ['用户已经有现成的登录态', '只支持桌面端'],
+  })
+  const r = core.newRecord(withPremises, { id: 'w-dossier', now: t0 })
+  core.setAmbition(r, { multiplier: '5x', bigger: '成本降到 1/5 后做团队版', bottleneck: '多人协作的权限模型' }, t0)
+  core.addReuse(r, {
+    need: '表格导出', searched: 'GitHub、npm：csv export', decision: 'adapt',
+    found: [{ name: 'SheetJS', url: 'https://example.com/sheetjs', fit: 'adapt' }, { name: 'csv-stringify', url: 'https://example.com/csv', fit: 'reference' }],
+    why: '复用成熟解析，自己只写表头映射',
+  }, t0)
+  core.recordPremortem(r, { risks: [
+    { kind: 'technical', what: '导出大表时内存翻倍', why: '一次性拼整张表', signal: '内存曲线锯齿上涨' },
+    { kind: 'product', what: '用户以为导出会保留样式', why: '文案没说清是纯数据', signal: '首批反馈都在问格式' },
+    { kind: 'engineering', what: '列名映射散落在页面里', why: '没有单一映射表', signal: '改一列要改三处' },
+  ] }, t0)
+  core.recordDesign(r, { direction: '克制实用', signature: '导出按钮用图标加文字', tokens: ['主色沿用宿主', '圆角 8px'], references: [], avoid: ['渐变按钮'] }, t0)
+  const b = core.board(r)
+  assert.deepEqual(b.premises, ['用户已经有现成的登录态', '只支持桌面端'])
+  assert.equal(b.ambition.multiplier, '5x')
+  assert.equal(b.ambition.label, '5 倍 · 做得更多')
+  assert.equal(b.ambition.bigger, '成本降到 1/5 后做团队版')
+  assert.equal(b.ambition.bottleneck, '多人协作的权限模型')
+  assert.equal(b.reuse.length, 1)
+  assert.equal(b.reuse[0].decisionLabel, '适配现成的')
+  assert.equal(b.reuse[0].why, '复用成熟解析，自己只写表头映射')
+  assert.deepEqual(b.reuse[0].found.map(f => [f.name, f.fitLabel]), [['SheetJS', '需要适配'], ['csv-stringify', '仅作参考']])
+  assert.deepEqual(b.premortem.risks.map(x => [x.kind, x.kindLabel]), [['technical', '技术'], ['product', '产品'], ['engineering', '工程']])
+  assert.equal(b.premortem.risks[0].signal, '内存曲线锯齿上涨')
+  assert.equal(b.design.direction, '克制实用')
+  assert.deepEqual(b.design.tokens, ['主色沿用宿主', '圆角 8px'])
+  // 只读：改动看板返回的对象不影响记录
+  b.design.direction = '被改了'; b.premises.push('被改了')
+  assert.equal(r.design.direction, '克制实用')
+  assert.equal(r.premises.length, 2)
+})

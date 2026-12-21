@@ -22,10 +22,6 @@ window.__ModuleLoader__.load({
     const SURFACE = 'var(--dsw-alias-bg-layer-1)'
     const RAISED = 'var(--dsw-alias-bg-layer-2)'
     const LINE = '1px solid var(--dsw-alias-border-l1)'
-    const BTN = {
-      flexShrink: 0, padding: '2px 8px', borderRadius: 6, border: '1px solid var(--dsw-alias-border-l2)',
-      background: 'transparent', color: TX.secondary, font: 'inherit', fontSize: 11, lineHeight: '18px', cursor: 'pointer',
-    }
     const ITEM = { padding: '6px 0', borderTop: LINE }
     const WRAP = { wordBreak: 'break-word', whiteSpace: 'pre-wrap' }
 
@@ -35,11 +31,12 @@ window.__ModuleLoader__.load({
 .dshw-entry:active{transform:scale(.98)}
 .dshw-entry svg{display:block;flex:none}
 .dshw-entry:focus-visible,.dshw-strip button:focus-visible,.dshw-board button:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
-.dshw-wrap{box-sizing:border-box;flex:none;margin:0 auto;width:calc(100% - var(--dsh-composer-side-clearance,0px) - var(--dsh-composer-side-clearance,0px));max-width:var(--dsh-composer-card-max-width,760px)}
+.dshw-wrap{box-sizing:border-box;flex:none;margin:0 auto;width:calc(100% - var(--dsh-composer-side-clearance,0px) - var(--dsh-composer-side-clearance,0px));max-width:var(--dsh-composer-card-max-width,760px);container-type:inline-size}
 .dshw-strip{--dshw-text:var(--dsw-alias-state-business-primary);box-sizing:border-box;display:flex;flex-direction:column;gap:4px;padding:5px 6px 5px 8px;border-radius:calc(var(--dsw-radius-panel,28px) - 8px);background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 8%,var(--dsw-alias-bg-layer-1));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-business-primary) 18%,transparent);color:var(--dsw-alias-label-primary);font-size:12px;line-height:18px}
 .dshw-strip[data-tone="warn"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 9%,var(--dsw-alias-bg-layer-1));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-warn-primary) 24%,transparent);--dshw-text:var(--dsw-alias-state-warn-label)}
 .dshw-strip[data-tone="success"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 8%,var(--dsw-alias-bg-layer-1));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-success-primary) 22%,transparent);--dshw-text:var(--dsw-alias-state-success-primary)}
 .dshw-strip[data-tone="error"]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 7%,var(--dsw-alias-bg-layer-1));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-error-primary) 22%,transparent);--dshw-text:var(--dsw-alias-state-error-primary)}
+.dshw-cta[data-tone="error"],.dshw-strip[data-tone="error"] .dshw-cta{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-inverted)}
 .dshw-main{display:flex;align-items:center;gap:6px;min-width:0}
 .dshw-info{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;padding:2px 4px 2px 0;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .dshw-info:hover .dshw-title{text-decoration:underline;text-decoration-color:var(--dsw-alias-border-l4,var(--dsw-alias-border-l3));text-underline-offset:3px}
@@ -52,13 +49,17 @@ window.__ModuleLoader__.load({
 .dshw-track>i{display:block;height:100%;border-radius:2px;background:var(--dsw-alias-state-success-primary)}
 .dshw-frac{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dshw-actions{position:relative;display:flex;align-items:center;gap:3px;flex:none;margin-left:auto}
+@container (max-width:560px){.dshw-main{flex-wrap:wrap;row-gap:6px}.dshw-info{flex:1 1 100%}.dshw-summary{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:17px}.dshw-title{max-width:55vw}}
 .dshw-cta{display:inline-flex;align-items:center;justify-content:center;gap:5px;flex:none;height:28px;padding:0 12px;border:0;border-radius:999px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-inverted);font:inherit;font-size:12px;line-height:16px;font-weight:650;white-space:nowrap;cursor:pointer;transition:filter .15s ease,transform .06s ease}
-.dshw-cta:hover{filter:brightness(1.1)}
-.dshw-cta:active{transform:scale(.975)}
-.dshw-cta:disabled{opacity:.6;cursor:default;filter:none;transform:none}
+.dshw-cta:hover:not(:disabled){filter:brightness(1.1)}
+.dshw-cta:active:not(:disabled){transform:scale(.975)}
+.dshw-cta:disabled{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-tertiary);opacity:1;cursor:not-allowed;filter:none;transform:none}
 .dshw-cta svg{display:block;flex:none}
 .dshw-more{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background .15s ease}
 .dshw-more:hover,.dshw-more[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dshw-add{display:grid;place-items:center;flex:none;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;transition:background .15s ease}
+.dshw-add:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+.dshw-add:active{transform:scale(.94)}
 .dshw-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:80;min-width:176px;display:flex;flex-direction:column;gap:1px;padding:5px;border-radius:12px;background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));box-shadow:var(--dsw-elevation-panel,0 0 0 1px var(--dsw-alias-border-l2))}
 .dshw-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;white-space:nowrap;cursor:pointer}
 .dshw-menu button:hover{background:var(--dsw-alias-interactive-bg-hover)}
@@ -66,16 +67,29 @@ window.__ModuleLoader__.load({
 .dshw-note[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
 .dshw-retry{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11.5px;cursor:pointer}
 .dshw-retry:hover{color:var(--dsw-alias-label-secondary)}
-.dshw-mask{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1);animation:dshw-fade .12s ease-out}
-.dshw-board{box-sizing:border-box;display:flex;flex-direction:column;width:min(820px,100%);max-height:min(86vh,760px);overflow:hidden;border-radius:18px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,var(--dsw-elevation-panel,0 0 0 1px var(--dsw-alias-border-l2)));text-align:left;font-size:12px;line-height:18px;animation:dshw-pop .15s ease-out}
+.dshw-mask{position:fixed;top:var(--dshw-pane-top,0px);left:var(--dshw-pane-left,0px);width:var(--dshw-pane-width,100vw);height:var(--dshw-pane-height,100vh);z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1);animation:dshw-fade .12s ease-out}
+.dshw-board{box-sizing:border-box;display:flex;flex-direction:column;width:min(820px,100%);max-height:min(86%,760px);overflow:hidden;border-radius:18px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:var(--dsw-elevation-prominent,var(--dsw-elevation-panel,0 0 0 1px var(--dsw-alias-border-l2)));text-align:left;font-size:12px;line-height:18px;outline:none;animation:dshw-pop .15s ease-out}
 .dshw-board-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 16px 16px}
+.dshw-pillbtn{display:inline-flex;align-items:center;justify-content:center;flex:none;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:16px;white-space:nowrap;cursor:pointer;transition:background .15s ease,color .15s ease,border-color .15s ease}
+.dshw-pillbtn:hover{background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary)}
+.dshw-pillbtn:active{transform:scale(.975)}
+.dshw-status{display:flex;align-items:flex-start;gap:6px;margin-top:10px;padding:9px 11px;border-radius:10px;background:color-mix(in srgb,var(--dshw-status-tone,var(--dsw-alias-label-tertiary)) 7%,var(--dsw-alias-bg-layer-1));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dshw-status-tone,var(--dsw-alias-label-tertiary)) 18%,transparent)}
+.dshw-status[data-tone="brand"]{--dshw-status-tone:var(--dsw-alias-state-business-primary)}
+.dshw-status[data-tone="warn"]{--dshw-status-tone:var(--dsw-alias-state-warn-primary)}
+.dshw-status[data-tone="success"]{--dshw-status-tone:var(--dsw-alias-state-success-primary)}
+.dshw-status[data-tone="error"]{--dshw-status-tone:var(--dsw-alias-state-error-primary)}
+.dshw-stale{margin-top:10px;padding:7px 10px;border-radius:9px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,var(--dsw-alias-bg-layer-1));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-error-primary) 22%,transparent);color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:17px}
+.dshw-dossier-toggle{display:inline-flex;align-items:center;gap:5px;padding:5px 0;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.dshw-dossier-toggle::before{content:"▸";font-size:10px;color:var(--dsw-alias-label-tertiary)}
+.dshw-dossier-toggle[aria-expanded="true"]::before{content:"▾"}
+.dshw-dossier-toggle:hover{color:var(--dsw-alias-label-primary);text-decoration:underline;text-underline-offset:3px}
 @keyframes dshw-fade{from{opacity:0}to{opacity:1}}
 @keyframes dshw-pop{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.dshw-mask,.dshw-board{animation:none}.dshw-cta,.dshw-entry,.dshw-more{transition:none}}
+@media (prefers-reduced-motion:reduce){.dshw-mask,.dshw-board{animation:none}.dshw-cta,.dshw-entry,.dshw-more,.dshw-add,.dshw-pillbtn{transition:none}}
 .dshw-entry-wrap{position:relative;display:inline-flex;flex:none}
 .dshw-entry[aria-expanded="true"]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 15%,transparent);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-business-primary) 13%,transparent)}
-.dshw-pop{position:absolute;left:-8px;bottom:calc(100% + 16px);z-index:90;width:min(392px,calc(100vw - 40px));padding:15px 16px 14px;border-radius:20px;background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-label-primary);text-align:left;font-weight:400;box-shadow:0 0 0 1px var(--dsw-alias-border-l2),0 24px 48px -16px rgba(15,23,42,.30),0 4px 12px rgba(15,23,42,.06);animation:dshw-rise .17s cubic-bezier(.2,.8,.3,1);transform-origin:28px calc(100% + 10px)}
-.dshw-pop::after{content:"";position:absolute;left:24px;bottom:-6px;width:12px;height:12px;border-radius:0 0 3px 0;background:inherit;transform:rotate(45deg);box-shadow:2px 2px 3px -1px rgba(15,23,42,.08)}
+.dshw-pop{position:absolute;right:-8px;left:auto;bottom:calc(100% + 16px);z-index:90;width:min(392px,calc(100vw - 40px));padding:15px 16px 14px;border-radius:20px;background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));color:var(--dsw-alias-label-primary);text-align:left;font-weight:400;box-shadow:0 0 0 1px var(--dsw-alias-border-l2),0 24px 48px -16px rgba(15,23,42,.30),0 4px 12px rgba(15,23,42,.06);animation:dshw-rise .17s cubic-bezier(.2,.8,.3,1);transform-origin:calc(100% - 30px) calc(100% + 10px)}
+.dshw-pop::after{content:"";position:absolute;left:var(--dshw-arrow-x,calc(100% - 36px));bottom:-6px;width:12px;height:12px;border-radius:0 0 3px 0;background:inherit;transform:rotate(45deg);box-shadow:2px 2px 3px -1px rgba(15,23,42,.08)}
 .dshw-pop :focus-visible{outline:2px solid var(--dsw-alias-state-business-primary);outline-offset:2px}
 .dshw-pop textarea:focus-visible{outline:none}
 .dshw-pop-head{display:flex;align-items:center;justify-content:space-between;min-height:26px}
@@ -125,6 +139,7 @@ window.__ModuleLoader__.load({
     const Play = ({ size = 11 }) => h(Icon, { size }, h('path', { d: 'M5 3.4v9.2a.6.6 0 0 0 .92.5l7.1-4.6a.6.6 0 0 0 0-1l-7.1-4.6A.6.6 0 0 0 5 3.4Z', fill: 'currentColor' }))
     const Arrow = ({ size = 11 }) => h(Icon, { size }, h('path', { d: 'M3 8h10M9 4l4 4-4 4', stroke: 'currentColor', strokeWidth: '1.6', strokeLinecap: 'round', strokeLinejoin: 'round' }))
     const More = () => h(Icon, { size: 16 }, h('circle', { cx: '3.2', cy: '8', r: '1.25', fill: 'currentColor' }), h('circle', { cx: '8', cy: '8', r: '1.25', fill: 'currentColor' }), h('circle', { cx: '12.8', cy: '8', r: '1.25', fill: 'currentColor' }))
+    const Plus = ({ size = 14 }) => h(Icon, { size }, h('path', { d: 'M8 3.2v9.6M3.2 8h9.6', stroke: 'currentColor', strokeWidth: '1.6', strokeLinecap: 'round' }))
     const XIcon = ({ size = 13 }) => h(Icon, { size }, h('path', { d: 'm4 4 8 8M12 4l-8 8', stroke: 'currentColor', strokeWidth: '1.5', strokeLinecap: 'round' }))
 
     // ---------- 会话级数据：同一个会话只开一个轮询，工具行按钮与许愿条共用 ----------
@@ -340,7 +355,8 @@ window.__ModuleLoader__.load({
             boxSizing: 'border-box', width: 18, height: 18, flexShrink: 0, borderRadius: 9, display: 'inline-flex',
             alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 600,
             color: s.state === 'done' ? TONE.success : s.state === 'active' ? TONE.brand : TX.tertiary,
-            background: s.state === 'done' ? 'var(--dsw-alias-state-success-secondary)' : SURFACE,
+            // 完成态用浅绿底配深绿勾：直接拿 success-secondary 当底色时与勾同色，勾会看不见。
+            background: s.state === 'done' ? 'color-mix(in srgb, var(--dsw-alias-state-success-primary) 16%, transparent)' : SURFACE,
             border: s.state === 'active' ? `1.5px solid ${TONE.brand}` : s.state === 'done' ? '1px solid transparent' : '1px solid var(--dsw-alias-border-l2)',
           },
         }, s.state === 'done' ? '✓' : String(i + 1)),
@@ -387,14 +403,23 @@ window.__ModuleLoader__.load({
         }))
     }
     function Evidence({ list }) {
-      return h(Section, { title: '证据记录', extra: `${list.length} 条` },
+      const PREVIEW = 3
+      const [all, setAll] = React.useState(false)
+      const shown = all ? list : list.slice(-PREVIEW)
+      const passed = list.filter(e => e.pass).length
+      return h(Section, { title: '证据记录', extra: list.length ? `${list.length} 条 · 通过 ${passed} · 失败 ${list.length - passed}` : '0 条' },
         list.length === 0
           ? h('div', { style: { padding: '6px 0', color: TX.tertiary } }, '还没有实跑证据。')
-          : list.map((e, i) => h('div', { key: i, style: { ...ITEM, display: 'flex', gap: 6 } },
+          : shown.map((e, i) => h('div', { key: i, 'data-wish-evidence': '1', style: { ...ITEM, display: 'flex', gap: 6 } },
             h('span', { style: { flexShrink: 0, fontWeight: 600, color: e.pass ? TONE.success : TONE.error } }, e.pass ? '通过' : '失败'),
             h('div', { style: { flex: 1, minWidth: 0 } },
               h('div', { style: { color: TX.tertiary, fontSize: 11, ...WRAP } }, [e.ticketId || '整体', fmt(e.at), e.check].filter(Boolean).join(' · ')),
-              h('div', { style: { color: TX.secondary, ...WRAP } }, e.observed)))))
+              h('div', { style: { color: TX.secondary, ...WRAP } }, e.observed)))),
+        list.length > PREVIEW ? h('div', { style: { padding: '4px 0 2px' } },
+          h('button', {
+            type: 'button', className: 'dshw-link', 'data-wish-evidence-toggle': '1', 'aria-expanded': all,
+            onClick: () => setAll(!all),
+          }, all ? `收起，只看最近 ${PREVIEW} 条` : `展开全部 ${list.length} 条`)) : null)
     }
     function Notes({ notes }) {
       return h(Section, { title: '决策留痕', extra: `${notes.length} 条` },
@@ -422,30 +447,148 @@ window.__ModuleLoader__.load({
           l.evidence ? h('div', { style: { color: TX.tertiary, fontSize: 11, ...WRAP } }, '证据：' + l.evidence) : null)))
     }
 
+    // 愿望底稿：把后端已经记下、但看板默认不展开的信息（前提、野心、验尸、复用、设计规范）摊给用户看。
+    function Dossier({ b }) {
+      const [open, setOpen] = React.useState(false)
+      const premises = b.premises || []
+      const risks = b.premortem?.risks || []
+      const reuse = b.reuse || []
+      const design = b.design
+      const ambition = b.ambition
+      const facts = [
+        premises.length ? '前提 ' + premises.length + ' 条' : '',
+        risks.length ? '风险 ' + risks.length + ' 条' : '',
+        reuse.length ? '复用调研 ' + reuse.length + ' 条' : '',
+        design ? '设计规范' : '',
+        ambition ? '野心 ' + ambition.multiplier : '',
+      ].filter(Boolean)
+      if (!facts.length) return null
+      const label = (t) => h('div', { style: { marginBottom: 2, color: TX.tertiary, fontSize: 11, fontWeight: 600 } }, t)
+      return h(Section, { title: '愿望底稿', extra: facts.join(' · ') },
+        h('button', {
+          type: 'button', className: 'dshw-dossier-toggle', 'aria-expanded': open, 'data-wish-dossier-toggle': '1',
+          onClick: () => setOpen(!open),
+        }, open ? '收起' : '展开看 DSH 先想清楚的事'),
+        open ? h('div', null,
+          ambition ? h('div', { style: { ...ITEM, paddingTop: 8 } },
+            h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+              h(Pill, { tone: 'brand' }, ambition.multiplier),
+              h('span', { style: { fontWeight: 600 } }, ambition.label || ambition.multiplier)),
+            h('div', { style: { marginTop: 3, color: TX.secondary, ...WRAP } }, '更大的版本：' + ambition.bigger),
+            h('div', { style: { color: TX.secondary, ...WRAP } }, '第一个瓶颈：' + ambition.bottleneck)) : null,
+          premises.length ? h('div', { style: { ...ITEM } },
+            label('前提与假设（不是用户的要求；哪条不成立要先说明）'),
+            premises.map((p, i) => h('div', { key: i, style: { display: 'flex', gap: 6, marginTop: 2 } },
+              h('span', { 'aria-hidden': true, style: { color: TONE.warn, flexShrink: 0 } }, '•'),
+              h('span', { style: { flex: 1, minWidth: 0, color: TX.primary, ...WRAP } }, p)))) : null,
+          risks.length ? h('div', { style: { ...ITEM } },
+            label('事前验尸：如果 90 天后失败了，最可能的原因'),
+            risks.map(r => h('div', { key: r.kind, style: { marginTop: 6 } },
+              h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 6 } },
+                h(Pill, { tone: 'warn' }, r.kindLabel),
+                h('span', { style: { flex: 1, minWidth: 0, color: TX.primary, fontWeight: 500, ...WRAP } }, r.what)),
+              h('div', { style: { marginTop: 2, color: TX.secondary, fontSize: 11, ...WRAP } }, '为什么：' + r.why),
+              h('div', { style: { color: TONE.error, fontSize: 11, ...WRAP } }, '第一个预警信号：' + r.signal)))) : null,
+          reuse.length ? h('div', { style: { ...ITEM } },
+            label('复用调研：先看有没有现成的'),
+            reuse.map((r, i) => h('div', { key: i, style: { marginTop: 6 } },
+              h('div', { style: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' } },
+                h(Pill, { tone: r.decision === 'build' ? 'muted' : 'success' }, r.decisionLabel),
+                h('span', { style: { color: TX.primary, fontWeight: 500, ...WRAP } }, r.need)),
+              h('div', { style: { marginTop: 2, color: TX.secondary, ...WRAP } }, r.why),
+              r.found?.length ? h('div', { style: { marginTop: 2, color: TX.secondary, fontSize: 11, ...WRAP } }, '找到：' + r.found.map(f => f.name + '（' + f.fitLabel + '）').join('、')) : null,
+              h('div', { style: { marginTop: 2, color: TX.tertiary, fontSize: 11, ...WRAP } }, '搜了：' + r.searched)))) : null,
+          design ? h('div', { style: { ...ITEM } }, label('设计规范'),
+            h('div', { style: { color: TX.primary, ...WRAP } }, '方向：' + design.direction),
+            h('div', { style: { marginTop: 2, color: TX.secondary, ...WRAP } }, '签名元素：' + design.signature),
+            design.tokens?.length ? h('div', { style: { marginTop: 2, color: TX.tertiary, fontSize: 11, ...WRAP } }, '令牌：' + design.tokens.join('；')) : null,
+            design.avoid?.length ? h('div', { style: { marginTop: 2, color: TX.tertiary, fontSize: 11, ...WRAP } }, '避开：' + design.avoid.join('；')) : null) : null
+        ) : null)
+    }
+
+    // 范围与验收：把用户故事、测试接缝和明确不做的事摊给用户看，默认收起，旧习惯不变。
+    function Scope({ b }) {
+      const [open, setOpen] = React.useState(false)
+      const stories = b.stories || []
+      const testing = b.testing || []
+      const nonGoals = b.nonGoals || []
+      const facts = [
+        stories.length ? '用户故事 ' + stories.length + ' 条' : '',
+        testing.length ? '测试接缝 ' + testing.length + ' 条' : '',
+        nonGoals.length ? '非目标 ' + nonGoals.length + ' 条' : '',
+      ].filter(Boolean)
+      if (!facts.length) return null
+      const label = (t) => h('div', { style: { marginBottom: 2, color: TX.tertiary, fontSize: 11, fontWeight: 600 } }, t)
+      const lines = (items, color) => items.map((s, i) => h('div', { key: i, style: { display: 'flex', gap: 6, marginTop: 2 } },
+        h('span', { 'aria-hidden': true, style: { color, flexShrink: 0 } }, '•'),
+        h('span', { style: { flex: 1, minWidth: 0, color: TX.primary, ...WRAP } }, s)))
+      return h(Section, { title: '范围与验收', extra: facts.join(' · ') },
+        h('button', {
+          type: 'button', className: 'dshw-dossier-toggle', 'aria-expanded': open, 'data-wish-scope-toggle': '1',
+          onClick: () => setOpen(!open),
+        }, open ? '收起' : '展开看这次要做什么、怎么算做对了'),
+        open ? h('div', null,
+          stories.length ? h('div', { style: { ...ITEM } }, label('用户故事'), lines(stories, TONE.brand)) : null,
+          testing.length ? h('div', { style: { ...ITEM } }, label('测试接缝（在哪一层、通过什么接口观察、什么结果算对）'), lines(testing, TONE.success)) : null,
+          nonGoals.length ? h('div', { style: { ...ITEM } }, label('这次明确不做'), lines(nonGoals, TONE.muted)) : null) : null)
+    }
+
     // 完整看板：以弹层显示在当前窗口上，内容与只读数据一致。
-    function Board({ b, onRefresh, onClose }) {
+    function Board({ b, onRefresh, onClose, onPrimary, primary, busy, stale }) {
       const v = viewOf(b)
       const showTickets = b.started || b.tickets.length > 0
       const showReviews = b.phase === 'verify' || b.phase === 'accepted' || b.reviews.some(r => r.verdict !== 'pending')
-      return h('div', { className: 'dshw-board', role: 'dialog', 'aria-modal': 'true', 'aria-label': '许愿看板', 'data-wish-board': '1' },
+      const meta = [b.createdAt ? '创建 ' + fmt(b.createdAt) : '', b.authorizedAt ? '授权 ' + fmt(b.authorizedAt) : '', b.acceptedAt ? '验收 ' + fmt(b.acceptedAt) : ''].filter(Boolean).join(' · ')
+      const dialogRef = React.useRef(null)
+      // 打开时把焦点移进看板并在内部循环 Tab；关闭后还给打开它的那个按钮。
+      React.useEffect(() => {
+        const el = dialogRef.current
+        if (!el || typeof el.focus !== 'function' || typeof document === 'undefined') return undefined
+        const prev = document.activeElement
+        const focusTo = (node) => { try { node.focus({ preventScroll: true }) } catch { try { node.focus() } catch { /* 焦点不是必需 */ } } }
+        focusTo(el)
+        const onKey = (e) => {
+          if (e.key !== 'Tab') return
+          let nodes = []
+          try { nodes = Array.from(el.querySelectorAll('button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')) } catch { nodes = [] }
+          if (!nodes.length) { e.preventDefault(); return }
+          const first = nodes[0], last = nodes[nodes.length - 1]
+          if (e.shiftKey) { if (document.activeElement === first || document.activeElement === el) { e.preventDefault(); focusTo(last) } }
+          else if (document.activeElement === last) { e.preventDefault(); focusTo(first) }
+        }
+        document.addEventListener('keydown', onKey)
+        return () => {
+          document.removeEventListener('keydown', onKey)
+          if (prev && prev !== el && typeof prev.focus === 'function') focusTo(prev)
+        }
+      }, [])
+      return h('div', { className: 'dshw-board', role: 'dialog', 'aria-modal': 'true', 'aria-label': '许愿看板', 'data-wish-board': '1', ref: dialogRef, tabIndex: -1 },
         h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 6, padding: '16px 16px 8px' } },
           h('div', { style: { flex: 1, minWidth: 0 } },
             h('div', { style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 6 } },
               h('strong', { style: { fontSize: 16, lineHeight: '22px', fontWeight: 650 } }, b.title),
               h(Pill, { tone: v.tone === 'brand' ? 'brand' : v.tone }, b.modeLabel),
               h(Pill, { tone: v.tone === 'brand' ? 'brand' : v.tone }, v.phase)),
-            h('div', { style: { marginTop: 4, color: TX.secondary, ...WRAP } }, b.goal)),
-          h('button', { type: 'button', style: BTN, onClick: onRefresh, 'aria-label': '重新读取愿望单' }, '刷新'),
-          h('button', { type: 'button', style: BTN, onClick: onClose, 'aria-label': '关闭许愿看板' }, '关闭')),
+            h('div', { style: { marginTop: 4, color: TX.secondary, ...WRAP } }, b.goal),
+            meta ? h('div', { 'data-wish-meta': '1', style: { marginTop: 4, color: TX.tertiary, fontSize: 11, lineHeight: '16px', fontVariantNumeric: 'tabular-nums' } }, meta) : null),
+          onPrimary && primary ? h('button', {
+            type: 'button', className: 'dshw-cta', 'data-wish-board-primary': primary.kind, 'data-tone': v.tone,
+            disabled: Boolean(busy) || undefined, 'aria-busy': busy || undefined, onClick: onPrimary,
+          }, primary.kind === 'authorize' ? h(Play, { size: 11 }) : h(Arrow, { size: 11 }), busy ? '正在开工…' : primary.label) : null,
+          h('button', { type: 'button', className: 'dshw-pillbtn', onClick: onRefresh, 'aria-label': '重新读取愿望单' }, '刷新'),
+          h('button', { type: 'button', className: 'dshw-pillbtn', onClick: onClose, 'aria-label': '关闭许愿看板' }, '关闭')),
         h('div', { className: 'dshw-board-scroll' },
           b.wish && b.wish !== b.goal ? h('div', {
             style: { borderLeft: '2px solid var(--dsw-alias-border-l3)', padding: '2px 0 2px 10px', color: TX.secondary, maxHeight: 96, overflowY: 'auto', ...WRAP },
           }, '“' + b.wish + '”') : null,
-          h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: 6, marginTop: 10, padding: '8px 10px', borderRadius: 8, background: RAISED } },
+          stale ? h('div', { className: 'dshw-stale', role: 'status', 'data-wish-stale': '1' }, '读取失败，正在显示上次结果') : null,
+          h('div', { className: 'dshw-status', 'data-tone': v.tone },
             h('span', { 'aria-hidden': true, style: { width: 6, height: 6, marginTop: 6, borderRadius: 3, flexShrink: 0, background: TONE[v.tone] || TONE.muted } }),
             h('div', { style: { flex: 1, minWidth: 0 } },
               h('div', { style: { color: TX.primary, fontWeight: 600, ...WRAP } }, v.title),
               h('div', { style: { marginTop: 2, color: TX.secondary, ...WRAP } }, v.detail))),
+          h(Dossier, { b }),
+          h(Scope, { b }),
           b.stages.length ? h(Stages, { stages: b.stages }) : null,
           b.progress.total > 0 ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 } },
             h('div', {
@@ -461,13 +604,58 @@ window.__ModuleLoader__.load({
           b.lessons.length ? h(Lessons, { list: b.lessons }) : null))
     }
 
-    function Sheet({ b, onRefresh, onClose }) {
+    // 当前会话窗格：从本插件许愿条往上找 DSH 真实的 [data-conversation-content]（量不到就返回 null，退回全窗口）。
+    function paneRect(doc, win) {
+      try {
+        if (!doc || typeof doc.querySelector !== 'function') return null
+        const anchor = doc.querySelector('[data-wish-strip]')
+        const pane = anchor && typeof anchor.closest === 'function' ? anchor.closest('[data-conversation-content]') : null
+        const node = pane || doc.querySelector('[data-conversation-content]')
+        if (!node || typeof node.getBoundingClientRect !== 'function') return null
+        const r = node.getBoundingClientRect()
+        if (!r || r.width < 240 || r.height < 240) return null
+        const vw = (win && win.innerWidth) || 0, vh = (win && win.innerHeight) || 0
+        if (vw && vh && (r.right <= 0 || r.bottom <= 0 || r.left >= vw || r.top >= vh)) return null
+        const top = Math.max(0, Math.round(r.top)), left = Math.max(0, Math.round(r.left))
+        return { top, left, width: Math.round(vw ? Math.min(r.width, vw - left) : r.width), height: Math.round(vh ? Math.min(r.height, vh - top) : r.height) }
+      } catch { /* 量不到就用全窗口 */ }
+      return null
+    }
+    WishStrip.__paneRect = paneRect // 供自检从已注册的许愿条组件直接验证
+    function Sheet({ b, onRefresh, onClose, onPrimary, primary, busy, stale }) {
+      const [pane, setPane] = React.useState(null)
+      React.useEffect(() => {
+        const measure = () => setPane(paneRect(typeof document !== 'undefined' ? document : null, typeof window !== 'undefined' ? window : null))
+        measure()
+        if (typeof window === 'undefined' || typeof window.addEventListener !== 'function') return undefined
+        window.addEventListener('resize', measure)
+        return () => window.removeEventListener('resize', measure)
+      }, [])
+      const paneStyle = pane ? { '--dshw-pane-top': pane.top + 'px', '--dshw-pane-left': pane.left + 'px', '--dshw-pane-width': pane.width + 'px', '--dshw-pane-height': pane.height + 'px' } : undefined
       const el = h('div', {
-        className: 'dshw-mask',
+        className: 'dshw-mask', style: paneStyle, 'data-wish-pane': pane ? '1' : '0',
         onMouseDown: (e) => { if (e.target === e.currentTarget) onClose() },
-      }, h(Board, { b, onRefresh, onClose }))
+      }, h(Board, { b, onRefresh, onClose, onPrimary, primary, busy, stale }))
       if (ReactDOM && typeof ReactDOM.createPortal === 'function' && typeof document !== 'undefined' && document.body) return ReactDOM.createPortal(el, document.body)
       return el
+    }
+    Sheet.__paneRect = paneRect // 供自检直接验证窗格选择与回退
+
+    // 弹层贴着胶囊展开：默认右对齐（胶囊在工具栏偏右）；两侧都放不下时夹在视口内，箭头始终指向胶囊中线。
+    const POP_WIDTH = 392
+    function placePopover(wrap, popWidth, vw) {
+      const width = Math.min(popWidth || POP_WIDTH, vw - 40)
+      const margin = 12
+      const rightAligned = wrap.right + 8 - width
+      const leftAligned = wrap.left - 8
+      let left
+      if (rightAligned >= margin) left = rightAligned
+      else if (leftAligned + width <= vw - margin) left = leftAligned
+      else left = Math.min(Math.max(rightAligned, margin), Math.max(margin, vw - margin - width))
+      left = Math.min(Math.max(left, margin), Math.max(margin, vw - margin - width))
+      const center = (wrap.left + wrap.right) / 2
+      const arrow = Math.min(Math.max(center - left - 6, 14), Math.max(14, width - 28))
+      return { left: Math.round(left - wrap.left), arrow: Math.round(arrow) }
     }
 
     // ---------- 还没有愿望时：工具行里的「许个愿」，点开就地写愿望 ----------
@@ -487,15 +675,39 @@ window.__ModuleLoader__.load({
       const [busy, setBusy] = React.useState(false)
       const [error, setError] = React.useState('')
       const [focusSeq, setFocusSeq] = React.useState(0)
+      const [pos, setPos] = React.useState(null)
       const taRef = React.useRef(null)
+      const wrapRef = React.useRef(null)
+      const popRef = React.useRef(null)
+      const triggerRef = React.useRef(null)
+
+      // 关弹层：用键盘或 × 关时把焦点还给「许个愿」胶囊；点外面关时不抢用户刚点的地方。
+      const closePop = (refocus) => {
+        setOpen(false); setError('')
+        if (!refocus) return
+        const el = triggerRef.current
+        if (el && typeof el.focus === 'function') { try { el.focus() } catch { /* 焦点不是必需 */ } }
+      }
+
+      // 用真实位置算弹层的左偏移与箭头位置；量不到（例如自检里没有布局）就沿用 CSS 默认的右对齐。
+      const measure = () => {
+        const el = wrapRef.current
+        if (!el || typeof el.getBoundingClientRect !== 'function') return
+        if (typeof window === 'undefined' || !window.innerWidth) return
+        const r = el.getBoundingClientRect()
+        if (!r || !r.width) return
+        const pop = popRef.current
+        const w = pop && pop.offsetWidth ? pop.offsetWidth : 0
+        setPos(placePopover(r, w, window.innerWidth))
+      }
 
       React.useEffect(() => {
         if (!open) return undefined
-        const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); setError('') } }
+        const onKey = (e) => { if (e.key === 'Escape') closePop(true) }
         const onDown = (e) => {
           const t = e.target
           if (t && typeof t.closest === 'function' && (t.closest('[data-wish-pop]') || t.closest('[data-wish-entry]'))) return
-          setOpen(false); setError('')
+          closePop(false)
         }
         document.addEventListener('keydown', onKey)
         document.addEventListener('mousedown', onDown)
@@ -511,9 +723,17 @@ window.__ModuleLoader__.load({
         }
       }, [open, focusSeq])
 
+      React.useEffect(() => {
+        if (!open) return undefined
+        measure()
+        if (typeof window.addEventListener !== 'function') return undefined
+        window.addEventListener('resize', measure)
+        return () => window.removeEventListener('resize', measure)
+      }, [open])
+
       if (!sessionId || snap.board !== null) return null
 
-      const shut = () => { setOpen(false); setError('') }
+      const shut = () => closePop(true)
       const submit = async () => {
         const wish = text.trim()
         if (!wish || busy) return
@@ -524,14 +744,18 @@ window.__ModuleLoader__.load({
       }
       return h(React.Fragment, null,
         h('style', null, CSS),
-        h('span', { className: 'dshw-entry-wrap' },
+        h('span', { className: 'dshw-entry-wrap', ref: wrapRef },
           h('button', {
-            type: 'button', className: 'dshw-entry', 'data-wish-entry': '1',
+            type: 'button', className: 'dshw-entry', 'data-wish-entry': '1', ref: triggerRef,
             'aria-haspopup': 'dialog', 'aria-expanded': open,
             title: '许个愿：说说你想要的结果',
-            onClick: () => { if (open) { shut() } else { setOpen(true); setError(''); setFocusSeq(n => n + 1) } },
+            onClick: () => { if (open) { shut() } else { setError(''); setPos(null); measure(); setOpen(true); setFocusSeq(n => n + 1) } },
           }, h(Star, { size: 14 }), '许个愿'),
-          !open ? null : h('div', { className: 'dshw-pop', role: 'dialog', 'aria-label': '许个愿', 'data-wish-pop': '1' },
+          !open ? null : h('div', {
+            className: 'dshw-pop', role: 'dialog', 'aria-label': '许个愿', 'data-wish-pop': '1', ref: popRef,
+            'data-align': pos ? 'measured' : undefined,
+            style: pos ? { left: pos.left, right: 'auto', transformOrigin: `${pos.arrow + 6}px calc(100% + 10px)`, '--dshw-arrow-x': `${pos.arrow}px` } : undefined,
+          },
             h('div', { className: 'dshw-pop-head' },
               h('span', { className: 'dshw-pop-eyebrow' }, h(Star, { size: 12 }), '许愿式实现'),
               h('button', { type: 'button', className: 'dshw-pop-x', 'aria-label': '收起', onClick: shut }, h(XIcon, { size: 13 }))),
@@ -570,6 +794,8 @@ window.__ModuleLoader__.load({
               }, busy ? '正在许下…' : '许下愿望', busy ? null : h(Arrow, { size: 12 }))))))
     }
 
+    WishEntry.__placePopover = placePopover // 供自检直接验证边界计算
+
     // ---------- 有愿望时：输入框上方的许愿条 ----------
     function WishStrip(props) {
       const sessionId = props.sessionId || ''
@@ -578,10 +804,19 @@ window.__ModuleLoader__.load({
       const [menu, setMenu] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
       const [notice, setNotice] = React.useState(null)
+      const moreRef = React.useRef(null)
 
       React.useEffect(() => {
         if (!open && !menu) return undefined
-        const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); setMenu(false) } }
+        const onKey = (e) => {
+          if (e.key !== 'Escape') return
+          setOpen(false)
+          if (menu) {
+            setMenu(false)
+            const el = moreRef.current
+            if (el && typeof el.focus === 'function') { try { el.focus() } catch { /* 焦点不是必需 */ } }
+          }
+        }
         document.addEventListener('keydown', onKey)
         return () => document.removeEventListener('keydown', onKey)
       }, [open, menu])
@@ -629,6 +864,11 @@ window.__ModuleLoader__.load({
         say(res.ok ? '已填进输入框，按发送就开始。' : res.error, res.ok ? 'info' : 'error')
       }
       const menuAction = (fn) => () => { setMenu(false); fn() }
+      const draftNewWish = () => {
+        setMenu(false) // ＋ 按钮也在菜单的点击忽略区里，不主动收起会留下悬空的菜单
+        const r = putDraft(sessionId, '我想再许一个新的愿望。')
+        say(r.ok ? '已在输入框里起草新愿望，改成你要的后按发送。' : r.error, r.ok ? 'info' : 'error')
+      }
 
       return h(React.Fragment, null,
         h('style', null, CSS),
@@ -637,7 +877,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dshw-main' },
               h('button', {
                 type: 'button', className: 'dshw-info', title: '查看完整许愿看板',
-                onClick: () => setOpen(true), 'aria-haspopup': 'dialog', 'aria-expanded': open,
+                onClick: () => { setMenu(false); setOpen(true) }, 'aria-haspopup': 'dialog', 'aria-expanded': open,
               },
               h('span', { className: 'dshw-icon', 'aria-hidden': true }, h(Star, { size: 15 })),
               h('strong', { className: 'dshw-title' }, b.title),
@@ -652,16 +892,21 @@ window.__ModuleLoader__.load({
                 p ? h('button', { type: 'button', className: 'dshw-cta', onClick: runPrimary, disabled: busyNow, 'aria-busy': busyNow || undefined, 'data-wish-primary': p.kind },
                   p.kind === 'authorize' ? h(Play, { size: 11 }) : p.kind === 'board' ? null : h(Arrow, { size: 11 }),
                   busyNow ? '正在开工…' : p.label) : null,
+                h('button', { type: 'button', className: 'dshw-add', 'aria-label': '新愿望', title: '新愿望：在输入框里起草', onClick: draftNewWish }, h(Plus, { size: 14 })),
                 h('button', {
-                  type: 'button', className: 'dshw-more', 'aria-label': '更多许愿操作', 'aria-haspopup': 'menu', 'aria-expanded': menu,
+                  type: 'button', className: 'dshw-more', 'aria-label': '更多许愿操作', 'aria-haspopup': 'menu', 'aria-expanded': menu, ref: moreRef,
                   onClick: () => { setNotice(null); setMenu(!menu) },
                 }, h(More)),
                 menu ? h('div', { className: 'dshw-menu', role: 'menu' },
                   h('button', { type: 'button', role: 'menuitem', onClick: menuAction(() => setOpen(true)) }, '查看完整看板'),
-                  h('button', { type: 'button', role: 'menuitem', onClick: menuAction(() => { const r = putDraft(sessionId, '我想再许一个新的愿望。'); say(r.ok ? '已填进输入框，改成你的愿望后按发送。' : r.error, r.ok ? 'info' : 'error') }) }, '新愿望'),
+                  h('button', { type: 'button', role: 'menuitem', onClick: menuAction(draftNewWish) }, '新愿望'),
                   h('button', { type: 'button', role: 'menuitem', onClick: menuAction(() => { const r = putDraft(sessionId, '帮我写一份交接单。'); say(r.ok ? '已填进输入框，按发送就开始写交接单。' : r.error, r.ok ? 'info' : 'error') }) }, '写交接单')) : null)),
             notice ? h('div', { className: 'dshw-note', role: 'status', 'data-kind': notice.kind }, notice.text) : null)),
-        open ? h(Sheet, { b, onRefresh: () => refresh(sessionId), onClose: () => setOpen(false) }) : null)
+        open ? h(Sheet, {
+          b, primary: p, busy: busyNow, stale: snap.error || '',
+          onPrimary: p && p.kind !== 'board' ? () => { setOpen(false); runPrimary() } : null,
+          onRefresh: () => refresh(sessionId), onClose: () => setOpen(false),
+        }) : null)
     }
 
     return {

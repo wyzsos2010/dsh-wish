@@ -737,6 +737,24 @@ export function board(record, lessons = []) {
     notes: record.notes ?? [],
     reviews, reviewIssues: issues.length, reviewMissing: missing.length,
     lessons: lessons ?? [],
+    // 已记录但默认不展开的底稿：只读透传，旧记录没有这些字段时给空值。
+    premises: [...(record.premises ?? [])],
+    ambition: record.ambition ? { ...record.ambition, label: (AMBITION_LEVELS[record.ambition.multiplier] ?? { label: record.ambition.multiplier }).label } : null,
+    reuse: (record.reuse ?? []).map(r => ({
+      at: r.at, need: r.need, searched: r.searched, decision: r.decision,
+      decisionLabel: REUSE_DECISIONS[r.decision] ?? r.decision, why: r.why,
+      found: (r.found ?? []).map(f => ({ ...f, fitLabel: REUSE_FITS[f.fit] ?? f.fit })),
+    })),
+    premortem: record.premortem ? {
+      at: record.premortem.at,
+      risks: (record.premortem.risks ?? []).map(r => ({ ...r, kindLabel: PREMORTEM_KINDS[r.kind] ?? r.kind })),
+    } : null,
+    design: record.design ? {
+      ...record.design,
+      tokens: [...(record.design.tokens ?? [])],
+      references: [...(record.design.references ?? [])],
+      avoid: [...(record.design.avoid ?? [])],
+    } : null,
   }
 }
 
