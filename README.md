@@ -12,6 +12,86 @@
 
 ## 版本变更
 
+> 说明：各版本条目里的文件路径是当时的布局；当前布局见下面的「目录结构」。
+
+### v0.16.0：学习 Tommy1Tang/dsh-wish——可机械检查的验收条目、EARS 句式、反例与状态覆盖
+
+通读了 [Tommy1Tang/dsh-wish](https://github.com/Tommy1Tang/dsh-wish)（MIT，判档 router + 对焦 focus + 契约检查 contract_lint 的许愿式编程）后，把与我们互补的验收契约思想接进状态机，没有引入它的 Python 内核与多角色交付链：
+
+1. **`wish open` 新增可选 `acceptance` 与 `states`**：
+   - `acceptance` 是最多 12 条验收条目，每条 `{ criterion, counterexample? }`：criterion 是判定方式，要只有一种读法、带可观测对象；counterexample 是「能通过字面但我不满意」的反例。`states` 是状态枚举，声明后每个状态都必须出现在至少一条验收条目里。
+   - 新模块 [lib/acceptance.js](lib/acceptance.js) 用 JS 重写契约检查：E0 无条目、E1 缺反例、E2 缺判定方式、E3 模糊词（友好/合理/尽量/快速/美观/流畅/稳定…）、E4 无可观测对象（数字+单位、文件名、引号内名称、界面元素、数量关系、标识或时间）、E7 涉及状态或异常却没用 EARS 句式（When/While/If/Where 或 当/在/如果/若/一旦）、E8 声明了状态却没被任何验收条目覆盖、S1「本次不做」为空；W1 单类可观测对象、W2 软模糊词只是提示。
+   - 写入 WISH.md 的「验收条目（每条只有一种读法；机械检查：PASS/FAIL）」与「状态枚举」，看板「范围与验收」里可展开查看每条 AC 与反例；`wish status` 带出 `acceptanceCriteria`、`states` 与 `acceptanceLint`。
+2. **机械门禁**：提供过 acceptance 的愿望单，`wish ready` 与 `wish authorize` 会自动跑同一套检查，有阻断项就返回 `blocked` 并逐条说明怎么改；新增 `wish { action:"lint", id }` 可随时单独检查。**检查通过不等于用户批准**，仍要用户确认 WISH.md 并明确说「开始做」。没有提供 acceptance 的旧愿望单行为完全不变（记录字段叫 `acceptanceCriteria`，与原有的用户验收记录 `acceptance` 不冲突）。
+3. **新同伴技能 `wish-acceptance`**（[skills/wish-acceptance/SKILL.md](skills/wish-acceptance/SKILL.md)）：三条硬规则（只有一种读法+反例、本次不做不能为空、状态/异常用 EARS）、EARS 五种句式与好坏对照、模糊词表、状态覆盖、dropped 放弃条款的固定理由码（not-reproducible / obsolete / already-exists / out-of-scope + 确认人），以及四个防跑偏杠杆。
+4. **wish-flow 补进它的经验**：三档投入之外的第三个维度「紧迫度」（线上故障先止血→当场记录→48 小时内补契约与回归，救火不许不留痕）；工作类型优先于技术分层（前端 bug 按 fix 走、存量改造按 refactor 走、运维不进开发流程、数据迁移不可逆至少中档）；提问预算按档位（轻档不问、中档最多 3 问、重档访谈；事实自己查、取舍问人且带推荐答案）；四个防跑偏杠杆（AC 示例化、反向判据、10 分钟假交付物让用户指认、没参与实现的人只看验收条目重建关键 E2E）。
+
+**没有搬的部分及原因**：它的 `router.py` 确定性判档（L0/L1/L2 + 10 种 profile）与我们的 mode + 三档投入重叠，再引入一套分数规则会形成两套分诊；Python 判据内核与 Node 插件双形态、`vendor/agent-delivery-gate` 的多角色交付链与 19 份文档模板对 dsh-wish 过重，且当前插件是纯 ESM、零运行时依赖；`focus.py` 的 answers.md 问答文件已被 `wish next` 的场景卡与 premises 覆盖。只取验收契约的可机械检查部分，用 JS 接进现有 open/ready/authorize/lint。
+
+自检：新增 [test/acceptance.test.js](test/acceptance.test.js) 5 项（合格样例与软提示、E0–E4/E7/E8/S1 各自命中、中英文 EARS 与可观测对象只看判定方式、状态覆盖与 Markdown 渲染、normalizeOpen 形状校验）；`test/index.test.js` 新增 1 项端到端（不合格验收被 ready 挡住、lint 返回逐条发现、修订后 ready 通过并写进 WISH.md/status/board）；`structure.test.js` 技能清单纳入 wish-acceptance。十一个测试文件共 122 项通过。
+
+### v0.15.9：目录规整——实现收进 lib/、测试收进 test/、根目录只留入口与清单
+
+参照 [DSH-WishCoding](https://github.com/somnifex/DSH-WishCoding) 的插件布局，把散在根目录的源码与测试归位，对外入口保持不变：
+
+- **根目录只留**：`index.js`（Cordis 入口，薄薄一层再导出 `lib/index.js` 的 `name` / `inject` / `apply`）、`client.js`（浏览器入口，宿主按 `exports["./client"]` 加载，位置不动）、`package.json`、`cordis.patch.yml`、`icon.svg`、`README.md`、`LICENSE`、`THIRD-PARTY-NOTICES.md`、`.gitignore`，以及 `lib/`、`skills/`、`locale/`、`test/` 四个目录。
+- **`lib/`**：`index.js`（注册提示、技能、`wish` 工具与路由）、`core.js`、`store.js`、`floor.js`、`skill-files.js`、`visual/server.cjs`、`diagnose/scan.cjs`。`skill-files.js` 的默认技能目录相应改为 `../skills/`。
+- **`test/`**：十个测试文件全部从根目录移入，相对导入改为 `../lib/…` 与 `../index.js`；`npm test` 改成显式列出 `test/*.test.js`。`structure.test.js` 增加根目录白名单断言：根目录只允许入口、清单、文档与四个目录，不再散放测试。
+- **清理**：把遗留的 `package.json.bak-before-ui-20261220` 备份移出仓库到工作区 `tmp/`；`package.json` 的 `files` 收敛为 `index.js`、`client.js`、`lib/`、`skills/`、`locale/*.json`、`icon.svg`、`cordis.patch.yml`、`README.md`、`LICENSE`、`THIRD-PARTY-NOTICES.md`。
+- 技能正文里指向工具的路径同步为 `lib/visual/server.cjs`、`lib/diagnose/scan.cjs`。
+
+自检：十个测试文件 116 项通过，`npm pack --dry-run` 确认只带规整后的 `lib/`、`skills/` 等文件，安装副本同步后同样 116 项通过。
+
+### v0.15.8：学习 somnifex/DSH-WishCoding——技能落成标准 SKILL.md、注释与清理标准、证据与评审补强
+
+通读 [somnifex/DSH-WishCoding](https://github.com/somnifex/DSH-WishCoding)（MIT，8 个技能 + 方法论/清单/评测/校验工具）后，把与 dsh-wish 不冲突、不冗余的部分融进来：
+
+1. **技能从 JS 字符串迁成包内真实的 `skills/<name>/SKILL.md`**：wish-flow、wish-design、wish-visual、wish-diagnose 四个技能现在各有带 YAML frontmatter（name / description / whenToUse）的 Markdown 文件，正文可按需编辑；新增零依赖加载器 [skill-files.js](lib/skill-files.js)（frontmatter 解析思路取自 WishCoding 的 `lib/frontmatter.js`，MIT）：只接受单行标量，坏技能单独跳过并告警，启动时由 [index.js](lib/index.js) 读取注册。删除了原来的 `skill.js` / `design-skill.js` / `visual-skill.js` / `diagnose-skill.js` 四个模板字符串模块；`package.json` 的 `files` 加入 `skills/` 与 `skill-files.js`。
+2. **新增同伴技能 `wish-comments`（注释与过程清理标准）**：只补五种注释（公开 API 文档、非显然约束与哨兵值、带链接与解除条件的 workaround、带 reason 的抑制指令、公开弃用标记）；耐久知识九类；不写阶段编号/任务叙事/变更日志；承重注释不动；改写配方；清理风险分级 L0–L5 与幂等验收线；未完成 TODO 保留五要素。正文在 [skills/wish-comments/SKILL.md](skills/wish-comments/SKILL.md)，并随包附带 11 份语言注释范本与完整判定（`references/comment-rules.md`、`references/comment-library/`，取自 WishCoding / RepoMeld，MIT，已在正文注明来源）。
+3. **wish-flow 补进 WishCoding 的硬经验**：
+   - 三档投入（轻/中/重）的交付物与升降档规则；
+   - **证据五规则**：留下首次失败、退出码取原进程不经管道、快照用完整相对路径、区分真实运行与模拟、绑定被测版本；「完成」排除 intent / 已落盘 / CLI 退出 0；交付分实现状态、验证结果（通过/失败/未运行/受阻/待人工核验）、需要人的决定；文档断言证不出写 UNKNOWN，机械未验完 ≠ 待人审 ≠ 通过；
+   - 评审发现写位置/影响/依据/违反项/建议/关闭条件，关闭附证据；对抗性审查配反制（再问风险是否真实、复杂度是否值得）与奥卡姆剃刀；AI 评审、CI、人工评审互不替代；
+   - 并行前三个前提（接口已固定、验证器可靠、估过成本）、批量改动先拿两三个目标试跑、纠正两次不收敛就换干净会话并把约束补进提示词、压缩或换会话后先重读约束与状态；
+   - 交接前核对未提交改动与进程终态，历史结论标明适用版本与替代关系；清理注释或过程残留时加载 wish-comments。
+4. **新增结构自检 [structure.test.js](test/structure.test.js)**（思路参考 WishCoding 的 `tools/verify-plugin.mjs`）：清单版本与 README 顶部版本一致、零运行时依赖、`files` 含技能目录、每个 SKILL.md frontmatter 合法且与目录同名、运行时加载器读出同名同正文、正文里引用的 `references/…` 与相对链接都真实存在且不越出技能目录、frontmatter 解析边界（BOM/CRLF/引号内冒号/拒绝块标量/拒绝名字与目录不符）。
+
+**没有搬的部分及原因**：WishCoding 的八个 `wishcoding-*` 技能各自成篇，与 dsh-wish 的 clarify/ready/tickets/build/evidence/review/handoff 状态机大面积重叠，整包并入会形成两套并行流程；其「变更单/开发包索引/交接摘要」等模板已被 wish.json + WISH.md + HANDOFF.md 覆盖；其行为评测 `evals/run.mjs` 依赖外部 Codex CLI 与模型账号，不适合作为插件自检；它本身也没有 MCP。只取其中 dsh-wish 没有的判据与范本。
+
+自检：新增 `structure.test.js` 4 项；`index.test.js` 的技能清单更新为 5 个并断言 wish-comments 指向的范本索引存在；`package.json` 测试脚本纳入 `structure.test.js`，十个测试文件共 116 项通过。
+
+### v0.15.7：第二批与第三批——切片接口与评审重点、按片轻量评审、wish-visual 视觉伴侣、wish-diagnose 会话诊断
+
+承接 v0.15.6 从 obra/superpowers 融入的第一批，这次把剩余两批一起落地：
+
+**第二批（小 schema + 流程文本）**
+- **`wish open` 新增可选 `reviewFocus`**：评审重点——规格暗示、但没有切片测试覆盖、最可能伤到真实用户的输入或失败模式，最多 8 条、每条 300 字以内。存进记录，写进 WISH.md 的「评审重点」章节，看板「范围与验收」里多一项计数与展开内容，`wish status` 带出 `reviewFocus`。旧记录没有这个字段时按空数组处理。
+- **`wish tickets` 新增可选 `interfaces: { consumes?, produces? }`**：每片声明对外产出的精确签名（函数名、参数、返回类型或导出名）和消费的别人产出的签名，各最多 8 条、每条 200 字以内。写进 WISH.md 的「产出接口 / 消费接口」，看板切片行下多一行接口说明，`board()` 带出 `interfaces` 与 `interfaceWarnings`。
+- **共享接口预检**：`core.interfaceWarnings(record)` 按原样字符串精确比对，返回软警告（消费了没有任何切片产出的接口、多个切片声明产出同一个名字、只消费自己产出的东西）；`wish tickets` 的返回值与 `next` 提示里都会带出，不阻断登记。旧切片没有 interfaces 时预检结果为空。
+- **顺带修一个真问题**：以前在 ready 阶段登记切片不会重写 WISH.md，导致用户确认的愿望单里看不到切片；现在 `tickets` 每次都重写 WISH.md。
+- **切片级只读评审（按需，写入 wish-flow）**：切片交给子代理实现、或带 safety 的高风险切片，在记 pass:true evidence 之前派没参与实现的只读评审者，只给本片说明、diff 与已跑输出，按「规格符合 + 质量」两道门回报，Critical/Important 先修再记，Minor 留终审；发现写进 note。终审三轴与用户验收不因此省略。
+
+**第三批（两个新的按需同伴技能，纯零依赖 Node，不新增第三方依赖）**
+- **`wish-visual` 视觉伴侣**：`lib/visual/server.cjs` 是一个零依赖本地 HTTP 服务（`node lib/visual/server.cjs --project-dir <项目目录>`），启动后在 stdout 与 `<项目>/.wish/visual/state/server-info` 打印 `{port, url, screen_dir, state_dir, events_file}`。代理往 `screen_dir` 写 HTML 片段（或完整文档），用户在浏览器看到最新画面并用鼠标或键盘点选；点击通过 `POST /api/event` 写进 `state/events.jsonl`，代理下一轮读取。带随机会话密钥（`?key=` 或 HttpOnly cookie，页面与写接口都要校验，无密钥 403）、`/api/version` 轮询自动刷新、新画面自动清空上一屏事件、空闲超时退出、SIGINT/SIGTERM 优雅关闭。页面自带 `.options/.option`、`.cards/.card`、`.mockup/.split/.pros-cons`、线框积木等样式与深浅色主题，不含任何遥测或外部资源。技能文本说明何时用、怎么开、循环怎么走、密钥与清理守则；不替代场景卡、设计规范与审批门。
+- **`wish-diagnose` 会话诊断**：`lib/diagnose/scan.cjs` 只读解压 `~/.dsh/sessions/<目录>/session-<id>/session.v4.jsonl.zstd`（Node 22.15+ 的 `zlib.zstdDecompressSync`），输出带行号的摘要：会话标题与时长、各工具调用次数、用户发言、wish 调用时间线、最长轮次、重复的相同调用、非零退出或错误开头的工具结果。`--session <id 或后缀>` / `--file <路径>` / `--latest` / `--root <目录>` / `--json`。技能文本给出七维度诊断法（动作时间线、计划遵循、重复工作、卡顿、质量证据、请求冲突、成本时间）与硬规则（只读、只引用真实用户发言、不编数字、只报告不施工）。已在本机真实会话上跑通扫描（只读）。
+
+自检：新增 `visual.test.js`（真起服务验证无密钥 403、画面可见、页面同步点由服务生成并被脚本引用、点击落盘、新画面清空事件）与 `diagnose.test.js`（合成 zstd 会话验证计数、行号、重复调用、失败识别）；`index.test.js`、`board.test.js` 补了 reviewFocus / interfaces / 预检警告 / ready 阶段写回 WISH.md / 旧格式记录读改写回兼容的断言。`package.json` 的测试脚本纳入两个新文件，九个测试文件共 112 项通过；`files` 增加 `visual/`、`visual-skill.js`、`diagnose/`、`diagnose-skill.js`。
+
+### v0.15.6：从 obra/superpowers 融入第一批方法论（纯技能文本，不改状态机与接口）
+
+通读了 [obra/superpowers](https://github.com/obra/superpowers) v7.1.0（MIT）的 15 个技能后，只把 dsh-wish 里确实缺、且不与现有流程冲突的六段纪律写进 [skill.js](skill.js) 的 wish-flow，工具动作、数据结构和看板均未改动：
+
+1. **成单读回（builder check）**：复杂愿望在 draft 之后、ready 之前可选派一个全新只读子代理，只给 WISH.md 路径，让它扮演没看过对话的建造者，只回报「不问会猜错且猜错影响做法」的问题；主代理分成文档已答 / 可自行决定 / 只有用户能答三堆，只带最后一堆问用户一次。没条件起子代理时自己隔开时间自查并注明。
+2. **测试卫生**：写测试前先说清它抓哪个生产改动；期望值手算，不写镜像断言；不写只测常量或文案的变更探测器；mock 不配拥有断言；回归测试要绿→撤回修复看红→恢复再绿的反证；跑全量并在报告里点名看到的红；用条件等待替代任意 sleep。
+3. **按难度选模型**：机械实现用便宜快的，集成/判断/调试用标准档，架构与终审用最强档，修复循环后段升级模型；派活显式写模型；轮次数比单价更影响总成本；同形小改合并一次派发。
+4. **评审者的两条要求**：交「不判清单」（考虑过但决定不判的行为逐条列理由，执行者逐条裁决）；规格是愿景文档不是枚举清单，规格没写的输入按合理用户期待判、按实际影响定级；评审只读、不再派子代理、不重复跑已贴出输出的测试。
+5. **收到评审意见**：先读完整、不清楚先问；逐条对照代码核实，机器人意见同样核实、可凭证据驳回；不表演式认同；按阻断→简单→复杂逐个修、逐个测，一轮后重跑回归并重记 evidence 再重评。
+6. **收尾清理与集成的安全线**：从未提交的文件不在任何分支和历史里，清理前先列出并逐个问用户，用户没回答就保留；只有明确要求并输入确认词才强删；合并 / 推送开 PR / 保留三选一由用户决定，合并后重跑测试；只清理自己创建的 worktree，push 被拒不强推。
+
+未搬入的部分及原因：brainstorming 主流程、TDD 铁律、verification-before-completion、requesting-code-review 主体、dispatching-parallel-agents 与 dsh-wish 现有场景卡、先红后绿、evidence/floor、三轴+对抗评审、派活并发原则重叠，本机 DSH 也已装有 tdd、systematic-debugging、verification-before-completion、dispatching-parallel-agents、writing-skills 等技能；executing-plans / subagent-driven-development 的 ledger 与 bash 脚本会和 wish.json + WISH.md 形成双账本，不搬。第二批（切片 Interfaces / Review Focus、按片轻量只读评审）与第三批（Visual Companion、会话诊断）尚未开始。
+
+自检：`index.test.js` 新增 1 项，校验六段指导与关键规则都在注册的 wish-flow 内容里且原有结构未丢；七个测试文件共 108 项通过。
+
 ### v0.15.5：分屏窄栏两行布局、看板约束到会话窗格、刷新失败提示
 
 三处前端体验改动，仍只动 [client.js](client.js) 和它的自检：
@@ -268,13 +348,47 @@ v0.14 把复用调研、事前验尸、上线发布模式接进来之后，再�
 - 低风险场景（risk 0）不弹卡，按 `options[0]` 记为默认并在愿望单里标为"暂按建议"。
 - 已验证：39 项自检通过（`node --test core.test.js index.test.js`），覆盖完整许愿流程、blockedBy 门禁与重开、用户故事与测试接缝、决策留痕、连续失败提醒与续做点、kind/safety 与三轴评审闭环、mode 提示、项目教训写入与续做提示、交接单生成、修订需求清空旧评审、重新授权保持 done、原样重发切片保留评审、坏教训文件留底与过滤、可选加评轴。未验证：在真实会话里由模型发起并等你点选卡片的整轮交互、本机运行时热更新后新提示与新技能正文的生效情况，以及真实项目里从许愿到交付的成品质量。
 
+## 目录结构
+
+```text
+dsh-wish/
+├─ index.js                 Cordis 入口（薄层，再导出 lib/index.js）
+├─ client.js                浏览器端入口（许个愿、许愿条、看板）
+├─ lib/
+│  ├─ index.js              注册提示、技能、wish 工具；弹卡与动作分发
+│  ├─ core.js               纯状态逻辑与愿望单渲染
+│  ├─ store.js              .wish/ 原子读写
+│  ├─ floor.js              质量线守护、closeout、debt
+│  ├─ skill-files.js        读取 skills/*/SKILL.md 的零依赖加载器
+│  ├─ acceptance.js         验收条目的机械检查（反例/可观测对象/EARS/状态覆盖）
+│  ├─ visual/server.cjs     视觉伴侣本地服务
+│  └─ diagnose/scan.cjs     DSH 会话扫描器
+├─ skills/                  6 个技能，各自 SKILL.md（YAML frontmatter + 正文）
+│  ├─ wish-flow/            许愿式实现完整打法
+│  ├─ wish-acceptance/      验收条目写法与 EARS 句式（配 wish lint）
+│  ├─ wish-design/          界面设计规范与审计
+│  ├─ wish-visual/          视觉伴侣
+│  ├─ wish-diagnose/        会话诊断
+│  └─ wish-comments/        注释与过程清理标准（含 references/comment-library/）
+├─ locale/                  zh.json / en.json
+├─ test/                    10 个测试文件（node --test test/*.test.js）
+├─ package.json  cordis.patch.yml  icon.svg
+└─ README.md  LICENSE  THIRD-PARTY-NOTICES.md  .gitignore
+```
+
 ## 开发
 
 ```bash
-node --test core.test.js index.test.js
+npm test
+# 或只跑某几组：
+node --test test/core.test.js test/structure.test.js
 ```
 
-- `core.js`：纯状态逻辑（校验、风险×熵排题、决定/假设、切片依赖/类型/安全事实与重开、证据门禁、决策记录、卡住判定、续做提示、三轴评审状态、愿望单渲染）。
-- `store.js`：`.wish/` 原子读写。
-- `index.js`：注册提示、技能、`wish` 工具；弹卡与动作分发。
-- `skill.js`：`wish-flow` v6 打法正文（含两仓能力地图与按模式实战手册）。
+- `lib/core.js`：纯状态逻辑（校验、风险×熵排题、决定/假设、切片依赖/类型/安全事实与重开、证据门禁、决策记录、卡住判定、续做提示、三轴评审状态、愿望单渲染）。
+- `lib/store.js`：`.wish/` 原子读写。
+- `lib/index.js`：注册提示、技能、`wish` 工具；弹卡与动作分发。
+- `lib/floor.js`：质量线守护、closeout 清点与技术债台账。
+- `lib/skill-files.js` 与 `skills/*/SKILL.md`：技能正文是 Markdown 文件，改完无需动 JS。
+- `lib/acceptance.js`：验收条目的机械检查（`wish lint` 与 ready/authorize 门禁共用）。
+- `lib/visual/server.cjs`、`lib/diagnose/scan.cjs`：两个同伴技能用到的零依赖 Node 工具。
+- `test/`：`structure.test.js` 校验目录、清单版本、SKILL.md 元数据与引用；其余覆盖状态机、路由、客户端与工具。

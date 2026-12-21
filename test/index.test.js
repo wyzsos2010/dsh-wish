@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { apply } from './index.js'
+import { apply } from '../index.js'
+import * as core from '../lib/core.js'
 
 const answers = [
   [{ id: 'billing', selected: ['按年付'] }],
@@ -35,11 +36,90 @@ let id
 test('注册了提示、技能和工具', () => {
   assert.equal(prompt.name, 'wish:guide')
   assert.equal(skill.name, 'wish-flow')
-  assert.deepEqual(skills.map(s => s.name).sort(), ['wish-design', 'wish-flow'])
+  assert.deepEqual(skills.map(s => s.name).sort(), ['wish-acceptance', 'wish-comments', 'wish-design', 'wish-diagnose', 'wish-flow', 'wish-visual'])
   assert.match(skills.find(s => s.name === 'wish-design').content, /wish design|wish \{ action:"design"/)
+  assert.match(skills.find(s => s.name === 'wish-visual').content, /visual\/server\.cjs/)
+  assert.match(skills.find(s => s.name === 'wish-diagnose').content, /diagnose\/scan\.cjs/)
+  assert.match(skills.find(s => s.name === 'wish-comments').content, /references\/comment-library\/index\.md/)
+  assert.match(skills.find(s => s.name === 'wish-acceptance').content, /EARS/)
+  assert.ok(fs.existsSync(new URL('../lib/visual/server.cjs', import.meta.url)), 'wish-visual 指到的服务脚本真实存在')
+  assert.ok(fs.existsSync(new URL('../lib/diagnose/scan.cjs', import.meta.url)), 'wish-diagnose 指到的扫描脚本真实存在')
   assert.match(skill.content, /许愿式实现/)
   assert.equal(tool.name, 'wish')
   assert.equal(tool.output.render({}, { ok: 1 })[0].text, '{"ok":1}')
+})
+
+test('wish-flow 带上从 superpowers 融入的六段指导，并保留原有主体', () => {
+  const text = skill.content
+  for (const part of ['### 成单读回', '### 测试卫生', '**按难度选模型**', '**交给评审者的两条要求**', '### 收到评审意见', '**收尾清理与集成的安全线**']) {
+    assert.ok(text.includes(part), 'wish-flow 缺：' + part)
+  }
+  for (const idea of ['镜像断言', '变更探测器', '回归测试要反证', '不判清单', '规格是愿景文档', '从没提交过的文件', '用户没回答就是保留', '不写就继承当前会话模型']) {
+    assert.ok(text.includes(idea), '缺关键规则：' + idea)
+  }
+  for (const keep of ['三条底线', '## 5. 实现（build）', '### 派活、并发与长跑', '## 6. 收尾与评审', '## 9. 常见走偏']) assert.ok(text.includes(keep), '原有结构丢失：' + keep)
+})
+
+test('open 记录 reviewFocus；tickets 记录 interfaces 并对缺失的产出给出软提醒', async () => {
+  const focusSpec = { title: '带接口与评审重点', wish: '把导入做稳', goal: '导入表格不出错', plans: [{ name: '直接解析' }], cases: [], reviewFocus: ['并发导入同一文件时是否重复', '空文件导入的提示'] }
+  const opened = await call({ action: 'open', ...focusSpec })
+  assert.ok(opened.id)
+  const ready = await call({ action: 'ready', id: opened.id })
+  assert.equal(ready.status, 'ready')
+  const t = await call({ action: 'tickets', id: opened.id, tickets: [
+    { id: 'T1', title: '解析层', check: 'node parse.test.js', produces: undefined, interfaces: { produces: ['parseCsv(text: string): Row[]'] } },
+    { id: 'T2', title: '导入按钮', check: 'node ui.test.js', blockedBy: ['T1'], interfaces: { consumes: ['parseCsv(text: string): Row[]', 'saveRows(rows: Row[]): Promise<void>'] } },
+  ] })
+  assert.equal(t.status, 'tickets')
+  assert.equal(t.interfaceWarnings.length, 1)
+  assert.match(t.interfaceWarnings[0], /T2.*saveRows.*没有切片声明产出/)
+  assert.match(t.next, /接口预检提醒/)
+  assert.ok(t.tickets[0].interfaces.produces.includes('parseCsv(text: string): Row[]'))
+  const st = await call({ action: 'status', id: opened.id })
+  assert.equal(st.reviewFocus.length, 2)
+  const md = fs.readFileSync(path.join(cwd, '.wish', opened.id, 'WISH.md'), 'utf8')
+  for (const part of ['评审重点', '并发导入同一文件时是否重复', '产出接口：parseCsv(text: string): Row[]', '消费接口：parseCsv(text: string): Row[]；saveRows(rows: Row[]): Promise<void>']) assert.ok(md.includes(part), 'WISH.md 缺：' + part)
+  const badFocus = await call({ action: 'open', id: opened.id, ...focusSpec, reviewFocus: 'x' })
+  assert.equal(badFocus.status, 'error')
+  assert.match(badFocus.message, /reviewFocus/)
+  const badIface = await call({ action: 'tickets', id: opened.id, tickets: [{ id: 'T3', title: '坏接口', check: 'node t3.test.js', interfaces: { produces: 'not-array' } }] })
+  assert.equal(badIface.status, 'error')
+  assert.match(badIface.message, /interfaces\.produces/)
+})
+
+test('验收条目：lint 抓反例/模糊词/可观测对象/EARS/状态覆盖，ready 挡住不合格契约，修好后通过', async () => {
+  const base = { title: '验收条目测试', wish: '做个导出', goal: '导出待办', plans: [{ name: '直接导出' }], cases: [], nonGoals: ['不做移动端'] }
+  const bad = await call({ action: 'open', ...base, acceptance: [
+    { criterion: '导出功能要友好易用，快速响应' },
+    { criterion: '订单状态变化时要通知，失败时要重试', counterexample: '通知发了但没人收到' },
+  ], states: ['待支付', '已取消'] })
+  assert.ok(bad.id)
+  assert.equal(bad.acceptanceLint.ok, false)
+  const rules = bad.acceptanceLint.errors.map(e => e.rule)
+  for (const r of ['E1', 'E3', 'E4', 'E7', 'E8']) assert.ok(rules.includes(r), '缺规则 ' + r)
+  let r = await call({ action: 'ready', id: bad.id })
+  assert.equal(r.status, 'blocked')
+  assert.equal(r.lint.ok, false)
+  assert.match(r.text, /验收检查：FAIL/)
+  r = await call({ action: 'lint', id: bad.id })
+  assert.equal(r.ok, false)
+  assert.match(r.text, /\[E1\] AC-01/)
+  const fixed = await call({ action: 'open', id: bad.id, ...base, acceptance: [
+    { criterion: '在待办列表页点『导出』，浏览器下载 待办.xlsx，第一行表头是「编号/标题/状态」，数据行数等于当前列表条数', counterexample: '只显示导出数量但没有真的生成文件——字面对上了，实际没导出' },
+    { criterion: 'When 订单从待支付变为已支付，系统向下单人推送 1 条通知；失败重试 3 次', counterexample: '通知发了但没人收到' },
+    { criterion: 'If 订单已取消，则系统拒绝后续支付回调，列表显示「已取消」标签', counterexample: '回调返回成功但状态仍是已取消' },
+  ], states: ['待支付', '已支付', '已取消'] })
+  assert.equal(fixed.acceptanceLint.ok, true)
+  r = await call({ action: 'ready', id: bad.id })
+  assert.equal(r.status, 'ready')
+  const md = fs.readFileSync(path.join(cwd, '.wish', bad.id, 'WISH.md'), 'utf8')
+  for (const part of ['## 验收条目', '### AC-01', '判定方式', '> 反例：', '## 状态枚举', '机械检查：PASS']) assert.ok(md.includes(part), 'WISH.md 缺 ' + part)
+  const st = await call({ action: 'status', id: bad.id })
+  assert.equal(st.acceptanceCriteria.length, 3)
+  assert.equal(st.acceptanceLint.ok, true)
+  const b = core.board(JSON.parse(fs.readFileSync(path.join(cwd, '.wish', bad.id, 'wish.json'), 'utf8')))
+  assert.equal(b.acceptanceCriteria.length, 3)
+  assert.deepEqual(b.states, ['待支付', '已支付', '已取消'])
 })
 
 test('open 弹最高优先的一题并记下选择', async () => {

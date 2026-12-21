@@ -5,9 +5,9 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import * as core from './core.js'
-import { apply } from './index.js'
-import { isProcessArtifact } from './floor.js'
+import * as core from '../lib/core.js'
+import { apply } from '../index.js'
+import { isProcessArtifact } from '../lib/floor.js'
 
 const spec = (over = {}) => ({
   title: '订阅收银台', wish: '帮我做个收银台，能收钱就行', goal: '让用户能付费订阅',

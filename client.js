@@ -395,6 +395,8 @@ window.__ModuleLoader__.load({
               h('span', { style: { color: TX.tertiary, fontSize: 11 } }, t.kindLabel),
               h('span', { style: { color: TX.primary, fontWeight: 500 } }, t.title)),
             h('div', { style: { marginTop: 2, color: TX.tertiary, fontSize: 11, ...WRAP } }, '验收：' + t.check),
+            t.interfaces && (t.interfaces.produces?.length || t.interfaces.consumes?.length) ? h('div', { 'data-wish-interfaces': '1', style: { marginTop: 2, color: TX.tertiary, fontSize: 11, ...WRAP } },
+              [t.interfaces.produces?.length ? '产出：' + t.interfaces.produces.join('；') : '', t.interfaces.consumes?.length ? '消费：' + t.interfaces.consumes.join('；') : ''].filter(Boolean).join(' · ')) : null,
             t.stalled ? h('div', { style: { marginTop: 2, color: TONE.error } }, `连续失败 ${t.failures} 次：先停下核对共同前提，别继续叠补丁。`) : null,
             t.waiting.length ? h('div', { style: { marginTop: 2, color: TX.secondary, fontSize: 11 } }, '等前置通过：' + t.waiting.join('、')) : null,
             t.status !== 'done' && t.evidence ? h('div', {
@@ -512,10 +514,15 @@ window.__ModuleLoader__.load({
       const stories = b.stories || []
       const testing = b.testing || []
       const nonGoals = b.nonGoals || []
+      const reviewFocus = b.reviewFocus || []
+      const acceptance = b.acceptanceCriteria || []
+      const states = b.states || []
       const facts = [
+        acceptance.length ? '验收条目 ' + acceptance.length + ' 条' : '',
         stories.length ? '用户故事 ' + stories.length + ' 条' : '',
         testing.length ? '测试接缝 ' + testing.length + ' 条' : '',
         nonGoals.length ? '非目标 ' + nonGoals.length + ' 条' : '',
+        reviewFocus.length ? '评审重点 ' + reviewFocus.length + ' 条' : '',
       ].filter(Boolean)
       if (!facts.length) return null
       const label = (t) => h('div', { style: { marginBottom: 2, color: TX.tertiary, fontSize: 11, fontWeight: 600 } }, t)
@@ -528,9 +535,15 @@ window.__ModuleLoader__.load({
           onClick: () => setOpen(!open),
         }, open ? '收起' : '展开看这次要做什么、怎么算做对了'),
         open ? h('div', null,
+          acceptance.length ? h('div', { style: { ...ITEM } }, label('验收条目（每条只有一种读法）'),
+            acceptance.map((a, i) => h('div', { key: i, 'data-wish-ac': '1', style: { marginTop: 4 } },
+              h('div', { style: { color: TX.primary, ...WRAP } }, 'AC-' + String(i + 1).padStart(2, '0') + ' ' + (a.criterion || '')),
+              a.counterexample ? h('div', { style: { marginTop: 1, color: TONE.warn, fontSize: 11, ...WRAP } }, '反例：' + a.counterexample) : null)),
+            states.length ? h('div', { style: { marginTop: 4, color: TX.tertiary, fontSize: 11, ...WRAP } }, '状态枚举：' + states.join('、')) : null) : null,
           stories.length ? h('div', { style: { ...ITEM } }, label('用户故事'), lines(stories, TONE.brand)) : null,
           testing.length ? h('div', { style: { ...ITEM } }, label('测试接缝（在哪一层、通过什么接口观察、什么结果算对）'), lines(testing, TONE.success)) : null,
-          nonGoals.length ? h('div', { style: { ...ITEM } }, label('这次明确不做'), lines(nonGoals, TONE.muted)) : null) : null)
+          nonGoals.length ? h('div', { style: { ...ITEM } }, label('这次明确不做'), lines(nonGoals, TONE.muted)) : null,
+          reviewFocus.length ? h('div', { style: { ...ITEM } }, label('评审重点（规格暗示但测试还没覆盖的输入或失败模式）'), lines(reviewFocus, TONE.warn)) : null) : null)
     }
 
     // 完整看板：以弹层显示在当前窗口上，内容与只读数据一致。

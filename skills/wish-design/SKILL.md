@@ -1,5 +1,9 @@
-// wish-design：界面类愿望的按需参考（审美发现 → 设计规范 → 渲染后审计）。取自 hlvibes-skills 的 vibe-design 方法论，用自己的话改写；不替代 wish-flow 的流程与门禁。
-export const WISH_DESIGN_SKILL = `# wish-design：界面类愿望的设计规范与审计
+---
+name: wish-design
+description: "界面类愿望的设计规范与审计：审美方向、提取参考、签名元素、设计令牌、AI slop 自检、渲染后六维审计；配合 wish-flow 使用。"
+whenToUse: "mode 是 visual，或任何带界面的愿望（新页面、改版、界面修复、方向稿）在动手做界面前加载。"
+---
+# wish-design：界面类愿望的设计规范与审计
 
 配合 wish-flow 使用：mode 是 visual，或任何带界面的愿望（feature / bug 的页面改动、prototype 的方向稿）在做界面之前加载。设计只是流程里的一个专业层，不替代 open / authorize / evidence / review / accept；它产出的是设计方向和规范，写进愿望单，评审时用 visual 轴收口。
 
@@ -51,4 +55,3 @@ export const WISH_DESIGN_SKILL = `# wish-design：界面类愿望的设计规范
 - 只改样式不改逻辑：不碰状态、hooks、API 调用。按 RED → YELLOW → GREEN 顺序修。
 - 每轮修完重新渲染截图、重新评分；分数没升就回滚并标 STUCK。最多两轮；仍有 slop 的记为已知问题，写进交付的遗留项。
 - 把审计结论和截图指针写进评审：可选轴 visual 的 summary 里写清 RED/YELLOW 是否清零、六维评分；整体回归、三轴评审与用户验收仍按 wish-flow 走。
-`

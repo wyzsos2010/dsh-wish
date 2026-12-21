@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import * as core from './core.js'
+import * as core from '../lib/core.js'
 
 const spec = (over = {}) => ({
   title: '订阅收银台', wish: '帮我做个收银台，能收钱就行', goal: '让用户能付费订阅',
@@ -652,7 +652,7 @@ test('IMPOSSIBLE 清单落盘：坏文件改名留底，复测与截断都写回
   const { default: fs } = await import('node:fs')
   const { default: os } = await import('node:os')
   const { default: path } = await import('node:path')
-  const store = await import('./store.js')
+    const store = await import('../lib/store.js')
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-impossible-'))
   assert.deepEqual(store.loadImpossible(cwd), [])
   const e = store.addImpossible(cwd, core.normalizeImpossible({ task: '跨文件问答', tried: '一次塞入全部文件', failedCheck: '漏掉定义', cause: 'model' }, 't0'))

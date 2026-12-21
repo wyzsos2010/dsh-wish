@@ -1,12 +1,12 @@
-// 看板视图模型与只读路由的自检，不依赖 DSH 运行时。
+﻿// 看板视图模型与只读路由的自检，不依赖 DSH 运行时。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import * as core from './core.js'
-import * as store from './store.js'
-import { apply } from './index.js'
+import * as core from '../lib/core.js'
+import * as store from '../lib/store.js'
+import { apply } from '../index.js'
 
 const spec = core.normalizeOpen({
   title: '订阅收银台', wish: '做个能收钱的收银台，先能收钱就行', goal: '让用户能付费订阅',
@@ -286,4 +286,34 @@ test('看板底稿：只读带出前提、野心、复用调研、事前验尸�
   b.design.direction = '被改了'; b.premises.push('被改了')
   assert.equal(r.design.direction, '克制实用')
   assert.equal(r.premises.length, 2)
+})
+
+test('旧记录兼容：没有 reviewFocus 与 interfaces 的愿望单照常读、看板与 WISH.md 正常；补 interfaces 后保存再读仍在', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-oldfmt-'))
+  try {
+    const r = core.newRecord(spec, { id: 'w-0a1b2c3d', now: t0 })
+    r.phase = 'ready'; r.authorization = { at: t0, turn: 1 }; r.phase = 'build'
+    delete r.reviewFocus
+    core.mergeTickets(r, [{ id: 'A', title: '老切片', check: 'node a.test.js' }], t0)
+    // 模拟旧版落盘：记录里没有 reviewFocus，切片里没有 interfaces。
+    const dir = path.join(cwd, '.wish', r.id); fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(path.join(dir, 'wish.json'), JSON.stringify(r, null, 2))
+    const loaded = store.load(cwd, r.id)
+    let b = core.board(loaded)
+    assert.deepEqual(b.reviewFocus, [])
+    assert.equal(b.tickets[0].interfaces, null)
+    assert.deepEqual(b.interfaceWarnings, [])
+    assert.ok(!core.brief(loaded).includes('评审重点'))
+    core.mergeTickets(loaded, [
+      { id: 'A', title: '老切片', check: 'node a.test.js', interfaces: { produces: ['foo(): void'] } },
+      { id: 'B', title: '新切片', check: 'node b.test.js', blockedBy: ['A'], interfaces: { consumes: ['foo(): void'] } },
+    ], t0)
+    store.save(cwd, loaded)
+    const again = store.load(cwd, r.id)
+    b = core.board(again)
+    assert.deepEqual(b.tickets.find(t => t.id === 'A').interfaces, { consumes: [], produces: ['foo(): void'] })
+    assert.deepEqual(b.tickets.find(t => t.id === 'B').interfaces, { consumes: ['foo(): void'], produces: [] })
+    assert.deepEqual(b.interfaceWarnings, [])
+    assert.ok(core.brief(again).includes('产出接口：foo(): void'))
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }) }
 })

@@ -5,8 +5,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { scanFloor } from './floor.js'
-import { apply } from './index.js'
+import { scanFloor } from '../lib/floor.js'
+import { apply } from '../index.js'
 
 // 拼一个 unified diff：changes = [{ file, added: [...], removed: [...], deleted? }]
 function makeDiff(changes) {

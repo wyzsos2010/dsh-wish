@@ -3,7 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import vm from 'node:vm'
-import * as core from './core.js'
+import * as core from '../lib/core.js'
 
 const t0 = '2026-12-19T10:00:00.000Z'
 const spec = core.normalizeOpen({
@@ -167,7 +167,7 @@ function mountClient(opts = {}) {
   }
   let loaded = null
   sandbox.window.__ModuleLoader__ = { load(m) { loaded = m } }
-  vm.runInNewContext(fs.readFileSync(new URL('./client.js', import.meta.url), 'utf8'), sandbox)
+  vm.runInNewContext(fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8'), sandbox)
   assert.equal(loaded.id, 'dsh-wish')
   const plugin = loaded.factory((name) => {
     if (name === 'react') return React
@@ -817,7 +817,7 @@ test('愿望底稿默认收起，展开后显示前提、野心、验尸预警�
 })
 
 test('禁用主按钮用中性灰而不是看起来还能点；失败态许愿条的主按钮用警示色', () => {
-  const src = fs.readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const src = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   assert.match(src, /\.dshw-cta:disabled\{background:var\(--dsw-alias-interactive-bg-hover\);color:var\(--dsw-alias-label-tertiary\);opacity:1/)
   assert.match(src, /\.dshw-strip\[data-tone="error"\] \.dshw-cta\{background:var\(--dsw-alias-state-error-primary\)/)
 })
@@ -990,7 +990,7 @@ test('看板轮询失败时保留旧数据并显示「正在显示上次结果�
 })
 
 test('窄栏规则写在真实样式里：容器查询阈值 560px，宽栏保持单行', () => {
-  const src = fs.readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const src = fs.readFileSync(new URL('../client.js', import.meta.url), 'utf8')
   assert.match(src, /\.dshw-wrap\{[^}]*container-type:inline-size/)
   assert.match(src, /@container \(max-width:560px\)\{\.dshw-main\{flex-wrap:wrap;row-gap:6px\}\.dshw-info\{flex:1 1 100%\}\.dshw-summary\{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:17px\}/)
   assert.match(src, /\.dshw-mask\{position:fixed;top:var\(--dshw-pane-top,0px\);left:var\(--dshw-pane-left,0px\);width:var\(--dshw-pane-width,100vw\);height:var\(--dshw-pane-height,100vh\)/)

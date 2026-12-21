@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import * as core from './core.js'
-import { apply } from './index.js'
+import * as core from '../lib/core.js'
+import { apply } from '../index.js'
 
 const spec = (over = {}) => ({
   title: '发票导出', wish: '帮我把发票导成表格', goal: '能把发票导出成 CSV',
