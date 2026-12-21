@@ -13,10 +13,11 @@ const answers = [
 ]
 const asked = []
 let tool, skill, prompt
+const skills = []
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-test-'))
 apply({
   systemPrompt: { context: (c) => { prompt = c } },
-  get: (k) => k === 'skills' ? { register: (s) => { skill = s } } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
+  get: (k) => k === 'skills' ? { register: (s) => { skills.push(s); if (s.name === 'wish-flow') skill = s } } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
   userQuestions: { ask: async (req) => { asked.push(req); return { answers: answers.shift() ?? [] } } },
   tools: { register: (t) => { tool = t } },
 })
@@ -34,6 +35,8 @@ let id
 test('注册了提示、技能和工具', () => {
   assert.equal(prompt.name, 'wish:guide')
   assert.equal(skill.name, 'wish-flow')
+  assert.deepEqual(skills.map(s => s.name).sort(), ['wish-design', 'wish-flow'])
+  assert.match(skills.find(s => s.name === 'wish-design').content, /wish design|wish \{ action:"design"/)
   assert.match(skill.content, /许愿式实现/)
   assert.equal(tool.name, 'wish')
   assert.equal(tool.output.render({}, { ok: 1 })[0].text, '{"ok":1}')
@@ -155,7 +158,13 @@ test('工具层：blockedBy 挡住证据，前沿随通过推进，改 check 重
   const st = await call({ action: 'status', id: wid })
   assert.deepEqual(st.available, ['B'])
   assert.equal(st.tickets.find(x => x.id === 'B').status, 'todo')
+  // 判据在授权时冻结：实现段不能自己把 check 改成别的再记通过
   e = await call({ action: 'evidence', id: wid, ticketId: 'B', check: 'npm run pay -- strict', observed: 'ok', pass: true })
+  assert.equal(e.status, 'error')
+  assert.match(e.message, /不能单方面改判据/)
+  // 改回原判据就能继续；新判据要生效得让用户重新确认愿望单并重新授权
+  await call({ action: 'tickets', id: wid, tickets: [{ id: 'B', title: '能付款', check: 'npm run pay' }] })
+  e = await call({ action: 'evidence', id: wid, ticketId: 'B', check: 'npm run pay', observed: 'ok', pass: true })
   assert.equal(e.phase, 'verify')
 })
 
@@ -322,8 +331,12 @@ test('工具层：坏教训文件不拖垮写入，也不静默覆盖', async ()
   const st = await call({ action: 'status' })
   assert.equal(st.lessons.length, 1)
   assert.equal(st.lessons[0].mistake, '没跑回归')
-  const r2 = await call({ action: 'lesson', mistake: '同类错误', fix: '加断言' })
+  const r2 = await call({ action: 'lesson', mistake: '同类错误', fix: '加断言', evidence: 'index.test.js:325 这条测试' })
   assert.equal(r2.total, 2)
+  // 没有证据的教训不进项目约束
+  const bare = await call({ action: 'lesson', mistake: '只有结论', fix: '加断言' })
+  assert.equal(bare.status, 'error')
+  assert.match(bare.message, /evidence 300 字以内且必填/)
 })
 
 test('工具层：可选加评轴不替代三轴，记 issues 清空其他轴并要求重评', async () => {

@@ -12,6 +12,65 @@
 
 ## 版本变更
 
+### v0.15：界面设计同伴技能 wish-design、设计规范动作，以及架构审查、深度展开、对抗攻击与回退路由
+
+v0.14 把复用调研、事前验尸、上线发布模式接进来之后，再逐项对照 hlvibes-skills 的 38 个文件，补上仍然缺的界面设计方法与几处只在文字里提过、没有落点的规则。许可证仍按上一条处理：只用自己的话提炼，不复制原文。
+
+1. **新同伴技能 `wish-design`**（[design-skill.js](design-skill.js)，由插件注册为独立 skill，只在界面类愿望动手前按需加载，不替代 `wish-flow`）：发现偏好（11 个审美方向或让用户给参考，不接受“好看就行”）→ 先复用现有设计系统与组件（shadcn/ui、21st.dev 等）→ 从参考提取六维设计原子（配色、字体、间距、圆角、阴影、图标，提取规则不照抄数值）→ 用真实数据做 2–3 张方向稿并看截图 → 设计规范（把大胆花在一个签名元素上，其余克制；三个高频 AI 陈词滥调自问是否没想就选；排版/色彩/间距/触控尺寸基线；按产品类型选骨架）→ 渲染后六维审计（配色、字体、间距布局、组件、AI slop、可访问性，各 0–4 分，RED/YELLOW/GREEN 三档每条带文件行）→ 四个 UX 问题（信息层级、操作清晰度、情感感受、认知负荷）→ 打磨只改样式不改逻辑，改完重新截图复评，分数不升就回滚，最多两轮，剩余 slop 记为已知问题。评审时把审计结论与截图指针记进 `wish review axis:"visual"`。
+2. **新动作 `wish design`**（`core.recordDesign`）：`direction`（审美方向，≤80 字）、`signature`（唯一签名元素，≤200 字）、`tokens`（1–12 条设计令牌，每条 ≤200 字）、可选 `references`（≤5 条）、`avoid`（≤8 条）。写进 WISH.md 的「设计规范（界面类愿望）」与交接单；`wish status` 返回 `design`；待验收阶段修改设计规范会清空旧评审并要求重评；已验收或作废后不再修改。`wish-flow` 的界面/`visual` 行、常驻提示与工具说明都指向它。
+3. **`wish-flow` 补齐的规则**：
+   - 深度展开（DEEPEN）：对每个 P0 功能逐个过交互流程、状态机（默认/加载中/空/错误可恢复/成功/边界）、边界与异常、1–2 条验收标准（前置、操作、预期结果）；复杂任务四维全过，简单任务至少前两维。
+   - 满意度追问与回退路由：给用户看草稿时问“哪里还不够深”，可陪用户深挖最多三轮；后置阶段发现前提错了用 `open` 修订回退，不带病往下做。
+   - 架构审查清单（wish-architect 的 GAUNTLET）：安全与数据归属、数据完整性、存储选型、不过度设计、成本、对齐溯源、不多做、可回滚、类型与边界、部署路径、可观测，共 11 项。
+   - 对抗审查的五种攻击：输入、状态、顺序、并发、权限；每条失败报告写清触发条件、预期与实际、文件行或实跑证据。
+4. 自检：`hlvibes.test.js` 从 4 项增到 6 项（设计规范校验与渲染、待验收改规范清空评审、工具层 `design` 动作），`index.test.js` 断言同时注册了 `wish-design` 与 `wish-flow`；七个文件共 94 项通过。
+5. 仍然没拿的：hlvibes 的入口路由与新手教程、六个 `vibe-*` 技能外壳、`.vibe/doc/` 文档布局（与 WISH.md 重复）；八路并行审查与 A/B/C 满意度门禁的流程壳（三轴 + 可选轴 + 独立审查 + 用户验收已覆盖，只取五类攻击清单）；Vercel/Supabase 等厂商专属部署向导与成本估算数字（与具体平台绑定，部署模式只保留通用门禁、验证、回滚与成本透明原则）。
+
+### v0.14：复用调研、事前验尸、上线发布模式，以及 hlvibes-skills 的方法论
+
+通读了 [Cashmeran/hlvibes-skills](https://github.com/Cashmeran/hlvibes-skills) 的 38 个文件（2 份 README、1 个入口 `hlvibes`、6 个 `vibe-*` 技能、29 份 references）。它是一套面向非程序员的完整许愿流水线：澄清（四问、空转词、盲点、认知偏差、杠杆点、现实校验、第一天测试）→ 设计（审美方向、AI slop 目录、设计令牌）→ 架构（Boring Stack、交叉咨询、架构审查清单）→ 构建（就绪检查、Walking Skeleton、事前验尸、复用调研、风险门禁、TDD、假代码审计、E2E）→ 审查（八路并行、严重度矩阵、辩论、收敛循环）→ 部署（G1–G7 门禁、成本透明、回滚）。它的 README 写 MIT，但仓库没有 LICENSE 文件、GitHub 未识别出许可证，所以这里只用自己的话提炼规则，没有复制原文或目录表。
+
+**新增到工具里的三样：**
+
+1. **`wish reuse`（复用调研，避免造轮子）**：`addReuse` 记下要造的能力 `need`、搜了哪里与关键词 `searched`、候选 `found`（最多 5 条，每条 `name`、`url`、`fit`: direct 直接可用 / adapt 需要适配 / reference 仅作参考）、结论 `decision`（adopt 直接采用 / adapt 适配后采用 / build 自己实现）和理由 `why`。`adopt` 或 `adapt` 必须至少一条来源；`build` 可以没有候选，表示“已搜索，无现成方案”。写进 WISH.md 的「复用调研（避免造轮子）」一节，`wish status` 返回 `reuse`。验收或作废后不再补记。
+2. **`wish premortem`（事前验尸）**：`recordPremortem` 要求正好 3 条失败场景，`kind` 为 `technical`（性能、并发、数据一致性）、`product`（体验、需求偏差、复杂度膨胀）、`engineering`（维护性、外部依赖）各一条；每条必须有 `what`（具体哪个组件或结果会失败）、`why`（失败的机制或根因）、`signal`（第一个可观察的早期预警信号）。空泛、缺项、维度重复都会被拒绝。写进 WISH.md 的「事前验尸」与交接单的「事前验尸的预警信号」，`wish status` 返回 `premortem`。
+3. **`mode: "deploy"`（上线发布）**：新增的愿望模式，开工提示要求先过部署门禁（构建、类型检查、无硬编码密钥、`.env` 不入库、未解决的评审问题清零、回滚路径确认），上线后逐项验证（HTTP 200、登录、P0 主路径、数据持久化、环境变量生效），评审侧重部署门禁有真实输出、回滚可执行、成本与遗留讲清楚。
+
+**写进 `wish-flow` 的按需文字**（第 1、2、5、6、7、9 节）：
+
+- 澄清：FOUR TESTS（可指物性、可否证性、真终点、成功信号）；三道防线（认知偏差只追问不纠正、12 杠杆点式根因追问、现实校验三档并给退一步方案）；第一天测试与 P0/P1/P2；新品类先做竞品/替代品检查；术语卡片、给信息不给结论、不接受“差不多”。
+- 复用调研与选型：先搜 GitHub / npm / PyPI / 官方 starter 与模板，中英文都搜，能直接用就引入、需适配就适配、只作参考不照搬；搜不到也留结论；默认挑无聊但成熟的栈，每个技术选择对应一条需求，P1/P2 不进架构。
+- 事前验尸与高风险纪律：90 天后失败的三个原因；高风险切片（认证、支付、删数据、改权限）先写五分钟内可执行的回滚办法，用户可见的高风险改动默认藏在开关后，交付前清理开关。
+- 评审：预设代码有罪；CRITICAL / WARNING / SUGGESTION 严重度与升级需两个独立视角共识；收敛循环（只复审本轮改动、最多 5 轮）；界面必须真的渲染看截图，对照 AI 审美病（紫色渐变、通篇 Inter、全圆角加阴影、emoji 图标、口号文案）与排版克制规则。
+- 部署：G1–G7 硬门禁、上线后五项验证、成本与回滚讲清楚、需要用户操作的步骤写成向导。
+- 走偏清单补了五条（重复造轮子、只在脑子里想失败、觉得能跑就部署、界面凭感觉、假代码）。
+
+**刻意没拿的**：`hlvibes` 总入口与新手教程（dsh-wish 已有 `wish open` / `next` 路由）、`vibe-*` 六个技能本身（另一条完整流水线与 `wish-flow` 冲突）、`.vibe/doc/` 的六份文档布局（WISH.md 已覆盖）、八路并行审查与 A/B/C 满意度门禁的流程壳（三轴 + 可选轴 + 独立审查 + 用户验收已覆盖），以及所有 references 原文（许可证状态不清，改为提炼）。
+
+自检：新增 `hlvibes.test.js` 4 项（复用调研校验与渲染、事前验尸校验与渲染、deploy 模式提示、工具层全流程与错误参数），七个测试文件共 92 项通过；真实 DSH 会话里尚未实测。
+
+### v0.13：验收契约冻结、前提、三振、现场清点、技术债台账与五套打法的文字融入
+
+取自五个许愿式编程项目，只拿 dsh-wish 里还没有的东西：
+
+| 来源 | 拿来的精髓 | 在插件里落在哪 |
+| --- | --- | --- |
+| [2huy4n/stop-wishing](https://github.com/2huy4n/stop-wishing)（AGPL-3.0，只借思想与文字纪律，未复制代码） | 证据或它没发生；交付三行（改动 / 验证 / 残留）加「跳过 / 未验证 / 风险」；交付后现场要干净；`shortcut:` 注释是记录在案的取舍而非缺陷，带上限与升级条件 | `wish debt` 只读列出项目里的 `shortcut:` / `ponytail:` 标记；`wish closeout` 清点过程件；交付格式与证据纪律写进 `wish-flow` |
+| [Liuary/OpenFeel](https://github.com/Liuary/OpenFeel)（MIT） | 状态外化在文件里而不是靠记忆；失败可回到重定方案；提示词瘦身、流程入工具；强制门禁加 `--force` 留痕放行 | 这些 dsh-wish 已有对应物（`.wish/` 落盘、`reopenDependents`、工具化状态机、`floor waive`），本轮只借它的「三视角独立审查」进文字，未新增结构 |
+| [bingyi0321/dsh-wishcoder-devteam](https://github.com/bingyi0321/dsh-wishcoder-devteam)（MIT） | 验收指纹：实现段只读判据，改判据要重新授权；只读验收子代理与实现者隔离；验收绿不等于可用，要功能走查一轮（含错误路径）；三振交回用户；交付前清点并删除过程件，删后重跑；记忆三档、无证据不进候选 | `authorize` 冻结验收契约（见下）；`wish evidence` 拒收判据被改后的通过；第三次连续失败返回 `takeover`；`wish closeout` 只报告不删除；`wish lesson` 的 `evidence` 改为必填；验收子代理、功能走查、三视角自查写进 `wish-flow` |
+| [thelonekite/wish-driven-engineering](https://github.com/thelonekite/wish-driven-engineering)（MIT） | 需求确认后冻结，实现段不再问；停机条件；难回退的技术决定做交叉盲测；按任务规模分级；两层交付 | `open` 新增 `premises`（自己拍板的前提，写进 WISH.md 与契约）；契约冻结；停机条件、分级、交叉盲测、两层交付写进 `wish-flow` |
+| [Cashmeran/hlvibes-skills](https://github.com/Cashmeran/hlvibes-skills)（仓库未声明许可证，只借思想，未复制文本） | 空转词去掉测试；需求盲点速查；假代码八种模式；独立审查从开发 / 用户 / 维护者三视角找缺口，不能三句都是「没问题」 | 空转词、盲点、假代码清单、三视角自查写进 `wish-flow`；判据冻结、三振、closeout 是它们在工具里的硬落点 |
+
+结构改动只有四处，其余是 `wish-flow` 的按需文字：
+
+1. **验收契约冻结**（`core.js` 的 `freezeContract` / `contractDrift` / `contractSnapshot`）：`authorize`（含界面上的「开始做」）时给目标、非目标、已定规则、用户故事、测试接缝、前提与每片 `check` 算 SHA-256 指纹存进 `record.contract`。授权后才登记的切片，在 `tickets` 登记那一刻把它的 `check` 冻结进去。之后改某片的 `check` 再记 `pass:true` 会被直接拒绝并点名原判据与新判据；改判据本身照旧会把切片重新打开，失败证据 `pass:false` 照记。改回原判据即可继续；原判据确实错了要 `wish open` 修订（退回定稿、清空契约），用户重新确认后重新 `authorize` 冻结新契约。`wish status` 返回 `contract: { sha, at, rules, drift }`；`review` / `accept` 在契约漂移时挡住；WISH.md 状态里显示契约指纹与「授权后被改动的判据」。
+2. **前提 `premises`**：`wish open` 可带最多 12 条自己拍板的前提（用户没说、但方案依赖它成立），写进 WISH.md、交接单和契约；修订时可改。`wish-flow` 要求把只问三类红线问题、其余自己拍板的前提写在这里，不藏在对话里。
+3. **三振**：同一片连续失败第 2 次仍是 `stalled`（停下核对共同前提）；第 3 次起返回 `takeover: true`，`next` 要求停手交回用户——给原始错误、还站得住的假设、要用户定的事，不换写法续命。
+4. **`wish closeout` 与 `wish debt`**：`closeout` 用 `git status --porcelain -uall` 列出未跟踪且像过程件的文件（`*.log`、`*.bak`、`*.orig`、`*.tmp`、`*.swp`、`scratch/`、`.tmp-*` 等），只报告不删除；`accept` 的结果里也带一份并在 `next` 提醒。`debt` 用 `git grep` 列出 `shortcut:` / `ponytail:` 标记及文件行。两者不在 git 仓库里时 `checked:false` 并说明原因。
+5. **`wish lesson` 的 `evidence` 改为必填**：没有证据指针的教训不进项目约束（旧的 `lessons.json` 仍能读，坏条目照旧跳过）。
+6. 自检：`contract.test.js` 新增 7 项（前提校验与渲染、契约冻结与漂移、判据被改后拒收通过、工具层全流程、三振、closeout/debt、非 git 仓库如实说没检查），原有 `index.test.js` 里「改 check 重新打开」一项按新规则更新。六个测试文件共 88 项通过。真实 DSH 会话里尚未实测。
+7. 没做的：没有把五套技能全部装进插件，没有做 OpenFeel 式的多代理调度、指标看板、阶段归档或强制功能走查门禁（走查仍靠 `wish-flow` 纪律与整体回归 evidence）；closeout 不自动删除任何文件；debt 不做上限/升级条件的语义解析。
+
 ### v0.12：质量线守护（floor guard），以及怀疑协议与访谈要点
 
 取自 addyosmani/agent-skills 中文版（vinvcn/addyosmani-agent-skills-zh，MIT）的 `constraint-driven-development`、`doubt-driven-development`、`interview-me`。前两个是结构，第三个只是文字。

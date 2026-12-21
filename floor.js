@@ -186,3 +186,46 @@ export function guard(cwd, record) {
 export function describe(findings) {
   return findings.map(f => `${f.file}: ${FLOOR_RULES[f.rule] ?? f.rule}（${f.text}）`).join('；')
 }
+
+// ---------- 现场清点（devteam 阶段 5.5）：交付前只报告、不删除——像过程件的未跟踪文件列出来，由 agent 逐个确认归属 ----------
+const PROCESS_ARTIFACT = /(^|\/)(scratch|tmp|\.tmp-[^/]*|__pycache__)(\/|$)|\.(log|bak|orig|tmp|swp|swo)$|~$|(^|\/)\.DS_Store$/i
+export function isProcessArtifact(p) { return PROCESS_ARTIFACT.test(p) }
+
+export function closeout(cwd) {
+  const top = git(cwd, ['rev-parse', '--show-toplevel'])?.trim()
+  if (!top) return { checked: false, reason: '不在 git 仓库里，没法用 git 清点未跟踪文件', leftovers: [], untracked: [] }
+  const out = git(top, ['-c', 'core.quotepath=false', 'status', '--porcelain', '-uall', '--', '.', ':(exclude).wish'])
+  if (out === null) return { checked: false, reason: 'git status 失败', leftovers: [], untracked: [] }
+  const untracked = []
+  for (const line of out.split('\n')) {
+    if (line.length < 4) continue
+    // 只用 -uall 才能看到未跟踪目录里的每个文件；状态前两位后跟一个空格。
+    if (line.slice(0, 2) === '??') untracked.push(line.slice(3).replace(/^"|"$/g, ''))
+  }
+  const leftovers = untracked.filter(isProcessArtifact)
+  return {
+    checked: true, leftovers, untracked: untracked.slice(0, 200),
+    ...(untracked.length > 200 ? { note: `未跟踪文件超过 200 个，只列了前 200 个` } : {}),
+  }
+}
+
+// ---------- 技术债台账（stop-wishing-debt / ponytail-debt）：把代码里的 shortcut: 标记列出来，只读不改 ----------
+export function debt(cwd) {
+  const top = git(cwd, ['rev-parse', '--show-toplevel'])?.trim()
+  if (!top) return { checked: false, reason: '不在 git 仓库里，没法用 git grep 扫描', entries: [] }
+  let out
+  try {
+    out = execFileSync('git', ['-c', 'core.quotepath=false', 'grep', '--no-color', '--untracked', '-n', '-I', '-E', '(#|//|/\\*) ?(shortcut|ponytail):', '--', '.', ':(exclude).wish'], { cwd: top, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 20000, maxBuffer: 16 * 1024 * 1024 })
+  } catch (e) {
+    if (e.status === 1) out = '' // 没有命中
+    else return { checked: false, reason: 'git grep 失败', entries: [] }
+  }
+  const entries = []
+  for (const line of String(out).split('\n')) {
+    const m = /^([^:]+):(\d+):(.*)$/.exec(line)
+    if (!m) continue
+    const text = m[3].trim().replace(/^(#|\/\/|\/\*)\s*/, '').replace(/\s*\*\/\s*$/, '').trim()
+    entries.push({ file: m[1], line: Number(m[2]), text })
+  }
+  return { checked: true, entries }
+}

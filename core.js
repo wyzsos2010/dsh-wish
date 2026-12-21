@@ -1,5 +1,7 @@
 // 愿望单的纯状态逻辑：校验、选题、记决定、渲染。不做任何 I/O。
+import { createHash } from 'node:crypto'
 const CASE_ID = /^[a-z][a-z0-9_]{0,30}$/
+const sha256 = (s) => createHash('sha256').update(s).digest('hex')
 const isText = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max
 const fail = (msg) => { throw Error(msg) }
 
@@ -14,6 +16,7 @@ export const WISH_MODES = {
   perf: { label: '性能', start: '先测经得起检查的基线（口径、次数、波动、限制因素），每片带前后对比数字。', review: '影响范围轴核对数字带基线、环境与波动，说清限制它的是什么。' },
   visual: { label: '界面还原', start: '先建立参考截图或视觉回归基线，再逐屏迁移，用真实渲染的图像差异而非肉眼判断一致。', review: '规范轴以基线截图为标准，逐屏核对差异与交互状态。' },
   docs: { label: '文档', start: '先明确读者与读者要做的事，选对文档类型；示例必须实际跑过。', review: '规格轴确认读者照着能做成一件事，每个命令和示例真实可跑。' },
+  deploy: { label: '上线发布', start: '先过部署门禁：构建通过、类型检查通过、无硬编码密钥、.env 不入库、未解决的评审问题清零、确认回滚路径；上线后逐项验证线上可用（HTTP 200、登录、P0 主路径、数据持久化、环境变量生效），并说清成本与回滚办法。', review: '影响范围轴核对部署门禁逐项有真实输出、线上验证有证据、回滚路径可执行、成本与遗留讲清楚了。' },
 }
 
 // 选择题里各方案落点越分散，越值得先问（Parallax 的熵排序）。
@@ -27,7 +30,7 @@ export function entropy(outcomes) {
 }
 
 export function normalizeOpen(input) {
-  const { title, wish, goal, plans, cases, nonGoals = [], stories = [], testing = [], mode = 'feature' } = input ?? {}
+  const { title, wish, goal, plans, cases, nonGoals = [], stories = [], testing = [], premises = [], mode = 'feature' } = input ?? {}
   if (!isText(title, 60)) fail('title 必填，60 字以内')
   if (!isText(wish, 2000)) fail('wish 必填：用户原话，2000 字以内')
   if (!isText(goal, 500)) fail('goal 必填：一句话复述目标，500 字以内')
@@ -39,6 +42,7 @@ export function normalizeOpen(input) {
   const normNonGoals = normList(nonGoals, 'nonGoals', 12, 200)
   const normStories = normList(stories, 'stories', 12, 300)
   const normTesting = normList(testing, 'testing', 12, 300)
+  const normPremises = normList(premises, 'premises', 12, 300)
   if (!Array.isArray(plans) || plans.length < 1 || plans.length > 5) fail('plans 需要 1-5 个候选方案')
   const normPlans = plans.map((p, i) => {
     if (!p || !isText(p.name, 60)) fail(`plans[${i}].name 必填，60 字以内`)
@@ -71,11 +75,11 @@ export function normalizeOpen(input) {
     if (unused >= 0) fail(`场景 ${c.id} 的选项“${options[unused].label}”没有任何方案会选到，删掉或调整 outcomes`)
     return { id: c.id, question: c.question.trim(), risk: c.risk, options, outcomes: [...c.outcomes] }
   })
-  return { title: title.trim(), wish: wish.trim(), goal: goal.trim(), mode, nonGoals: normNonGoals, stories: normStories, testing: normTesting, plans: normPlans, cases: normCases }
+  return { title: title.trim(), wish: wish.trim(), goal: goal.trim(), mode, nonGoals: normNonGoals, stories: normStories, testing: normTesting, premises: normPremises, plans: normPlans, cases: normCases }
 }
 
 export function newRecord(spec, { id, now }) {
-  return { version: 1, id, createdAt: now, updatedAt: now, ...spec, decisions: [], assumptions: [], phase: 'clarify', authorization: null, acceptance: null, floorBase: null, floorWaivers: [], tickets: [], evidence: [], notes: [], reviews: [] }
+  return { version: 1, id, createdAt: now, updatedAt: now, ...spec, decisions: [], assumptions: [], phase: 'clarify', authorization: null, acceptance: null, contract: null, floorBase: null, floorWaivers: [], reuse: [], premortem: null, design: null, tickets: [], evidence: [], notes: [], reviews: [] }
 }
 
 // 修订同一张愿望单：保留下来的选项沿用旧决定，其余重新成为未定场景。
@@ -109,6 +113,8 @@ export function revise(record, spec, now) {
   record.specRevision = { at: now, evidenceCount: record.evidence.length }
   // 需求变了，旧的“开始做”、验收和针对旧 diff 的评审都不再算数，回到澄清阶段重新确认。
   if (record.phase !== 'clarify') { record.phase = 'clarify'; record.authorization = null; record.acceptance = null; record.reviews = [] }
+  // 修订后要重新授权，届时按新愿望单重新冻结验收契约；旧指纹和旧修订记录不再代表当前合同。
+  record.contract = null
   return record
 }
 
@@ -317,6 +323,11 @@ export function mergeTickets(record, tickets, now) {
   const cycle = findCycle(work)
   if (cycle) fail(`切片依赖成环：${cycle.join(' → ')}`)
   record.tickets = work
+  // 切片是在授权之后才登记的：每片的 check 第一次登记时就地冻结进契约，之后改它才算漂移。
+  if (record.contract) {
+    record.contract.checks ??= {}
+    for (const t of work) if (!Object.hasOwn(record.contract.checks, t.id)) record.contract.checks[t.id] = t.check
+  }
   if (record.phase === 'build' || wasAllPassed) {
     const allDone = work.length > 0 && work.every(t => t.status === 'done')
     record.phase = allDone ? (record.phase === 'accepted' ? 'accepted' : 'verify') : 'build'
@@ -382,6 +393,9 @@ export function reviewBlockers(record) {
   if (!finalRegressionFresh(record)) out.push('还没有在全部切片通过之后跑整体检查：用 wish {action:"evidence", id, check, observed, pass:true}（不带 ticketId）把整套检查（通常是全量测试）真实跑一遍并记下结果')
   const gaps = uncovered(record)
   if (gaps.length) out.push(`还有 ${gaps.length} 条要求没有切片认领：${gaps.map(g => `${g.ref}（${shorten(g.label)}）`).join('、')}；在 wish {action:"tickets", id, tickets} 里给对应切片补 covers（rule:<场景id>、story:<第几条>、seam:<第几条>）`)
+  const drift = contractDrift(record)
+  if (drift.changed.length) out.push(`授权时冻结的验收判据被改过：${drift.changed.map(c => `${c.id}（原「${c.frozen}」→ 现「${c.now ?? '已删除'}」）`).join('、')}；实现者不能单方面改判据。改回原样，或向用户说明后重新确认愿望单（wish {action:"open", id} 修订）并重新 authorize 冻结新契约`)
+  if (drift.requirements) out.push('授权时冻结的验收契约（目标、规则、故事、测试接缝或前提）与现在不一致；请重新确认愿望单并重新 authorize')
   return out
 }
 
@@ -426,6 +440,9 @@ export function recordEvidence(record, { ticketId, check, observed, pass }, now)
   if (ticket) {
     const waiting = (ticket.blockedBy ?? []).filter(b => record.tickets.find(x => x.id === b)?.status !== 'done')
     if (waiting.length) fail(`切片 ${ticketId} 还被 ${waiting.join('、')} 阻塞：先让它们通过，再验证这一片`)
+    // 验收判据在授权时冻结：实现者不能一边写代码一边把尺子改短再宣布通过。
+    const frozen = record.contract?.checks?.[ticketId]
+    if (pass === true && frozen !== undefined && frozen !== ticket.check) fail(`切片 ${ticketId} 的验收判据在授权时冻结为「${frozen}」，现在变成了「${ticket.check}」：实现者不能单方面改判据。把 check 改回原样再验证；如果原判据确实写错了，向用户说明并由用户重新确认愿望单（wish open 修订会退回定稿），再重新 authorize 冻结新契约`)
   }
   const e = { ticketId: ticketId ?? null, check: check.trim(), observed: observed.trim(), pass, at: now }
   record.evidence.push(e)
@@ -440,6 +457,129 @@ export function recordEvidence(record, { ticketId, check, observed, pass }, now)
   record.phase = allDone ? 'verify' : 'build'
   record.acceptance = null
   return e
+}
+
+// ---------- 验收契约：授权那一刻冻结「什么算数」——目标、已定规则、故事、测试接缝、前提与每片的检查命令 ----------
+// 取自 devteam 的验收指纹与 wish-driven-engineering 的需求冻结：实现段只读判据，改判据要用户重新授权。
+function contractParts(record) {
+  const settled = settledIds(record)
+  const rules = record.cases.filter(c => settled.has(c.id)).map(c => {
+    const d = (record.decisions ?? []).find(x => x.caseId === c.id)
+    const a = (record.assumptions ?? []).find(x => x.caseId === c.id)
+    return { id: c.id, question: c.question, rule: d ? d.rule : a ? a.rule : c.options[0].rule, how: d ? (d.custom ? 'custom' : 'decided') : a ? 'assumed' : 'lowRisk' }
+  })
+  const requirements = {
+    goal: record.goal,
+    nonGoals: record.nonGoals ?? [],
+    stories: record.stories ?? [],
+    testing: record.testing ?? [],
+    premises: record.premises ?? [],
+    rules,
+  }
+  const checks = Object.fromEntries((record.tickets ?? []).map(t => [t.id, t.check]))
+  return { requirements, checks }
+}
+
+export function contractSnapshot(record) {
+  const { requirements, checks } = contractParts(record)
+  return { ...requirements, checks }
+}
+
+export function freezeContract(record, now) {
+  const { requirements, checks } = contractParts(record)
+  record.contract = {
+    sha: sha256(JSON.stringify({ requirements, checks })),
+    reqSha: sha256(JSON.stringify(requirements)),
+    at: now,
+    rules: requirements.rules.length,
+    checks: { ...checks },
+  }
+  return record.contract
+}
+
+// 冻结之后判据被动过的部分：改了的检查（changed）、新加的切片（added，允许，只是列出来）、要求本身变了（requirements）。
+export function contractDrift(record) {
+  const c = record.contract
+  if (!c) return { frozen: false, ok: true, changed: [], added: [], requirements: false }
+  const { requirements, checks } = contractParts(record)
+  const changed = []
+  for (const [id, check] of Object.entries(c.checks ?? {})) {
+    const t = (record.tickets ?? []).find(x => x.id === id)
+    if (!t) changed.push({ id, frozen: check, now: null })
+    else if (t.check !== check) changed.push({ id, frozen: check, now: t.check })
+  }
+  const added = (record.tickets ?? []).filter(t => !Object.hasOwn(c.checks ?? {}, t.id)).map(t => t.id)
+  const requirementsChanged = sha256(JSON.stringify(requirements)) !== c.reqSha
+  return { frozen: true, ok: changed.length === 0 && !requirementsChanged, changed, added, requirements: requirementsChanged }
+}
+
+// ---------- 复用调研（hlvibes 的 RESEARCH「避免造轮子」）：动手前先搜社区有没有现成的，搜了就要留结论 ----------
+export const REUSE_DECISIONS = { adopt: '直接采用现成的', adapt: '适配现成的', build: '自己实现' }
+export const REUSE_FITS = { direct: '直接可用', adapt: '需要适配', reference: '仅作参考' }
+
+export function addReuse(record, { need, searched, found, decision, why }, now) {
+  if (record.phase === 'accepted' || record.phase === 'closed') fail('这张愿望单已经验收或作废，不再补记复用调研')
+  if (!isText(need, 200)) fail('need 必填：要解决的能力或要造的东西是什么，200 字以内')
+  if (!isText(searched, 300)) fail('searched 必填：搜了哪些地方、用了什么关键词，300 字以内；没搜到也照实写')
+  if (!Object.hasOwn(REUSE_DECISIONS, decision)) fail(`decision 只能是 ${Object.keys(REUSE_DECISIONS).join('、')}（adopt 直接采用 / adapt 适配后采用 / build 自己实现）`)
+  if (!isText(why, 500)) fail('why 必填：为什么这样定，500 字以内')
+  const raw = found ?? []
+  if (!Array.isArray(raw) || raw.length > 5) fail('found 最多 5 条候选，每条 { name, url, fit? }')
+  const fits = raw.map((f, i) => {
+    if (!f || !isText(f.name, 100)) fail(`found[${i}].name 必填，100 字以内`)
+    if (!isText(f.url, 400) || !/^https?:\/\//.test(f.url.trim())) fail(`found[${i}].url 必填，要 http(s) 链接，400 字以内`)
+    const fit = f.fit ?? 'reference'
+    if (!Object.hasOwn(REUSE_FITS, fit)) fail(`found[${i}].fit 只能是 ${Object.keys(REUSE_FITS).join('、')}（direct 直接可用 / adapt 需要适配 / reference 仅作参考）`)
+    return { name: f.name.trim(), url: f.url.trim(), fit }
+  })
+  if ((decision === 'adopt' || decision === 'adapt') && fits.length === 0) fail('决定采用或适配现成方案时，found 至少给一条来源（name 与 url）；只用官方 starter 或 CLI 也把出处写上')
+  const entry = { at: now, need: need.trim(), searched: searched.trim(), found: fits, decision, why: why.trim() }
+  ;(record.reuse ??= []).push(entry)
+  record.updatedAt = now
+  return entry
+}
+
+// ---------- 事前验尸（hlvibes 的 PRE-MORTEM）：假设 90 天后失败了，最可能的三个原因；技术 / 产品 / 工程各一个 ----------
+export const PREMORTEM_KINDS = { technical: '技术', product: '产品', engineering: '工程' }
+
+export function recordPremortem(record, { risks }, now) {
+  if (record.phase === 'accepted' || record.phase === 'closed') fail('这张愿望单已经验收或作废，不再改事前验尸')
+  if (!Array.isArray(risks) || risks.length !== 3) fail('risks 需要正好 3 条：技术、产品、工程各一条')
+  const out = risks.map((r, i) => {
+    if (!r || !Object.hasOwn(PREMORTEM_KINDS, r.kind)) fail(`risks[${i}].kind 只能是 technical（技术）、product（产品）或 engineering（工程）`)
+    if (!isText(r.what, 300)) fail(`risks[${i}].what 必填：具体哪个组件或结果会失败（不是“项目失败”），300 字以内`)
+    if (!isText(r.why, 300)) fail(`risks[${i}].why 必填：失败的机制或根因（不是“没做好”），300 字以内`)
+    if (!isText(r.signal, 300)) fail(`risks[${i}].signal 必填：第一个可观察的早期预警信号（不是“用户不满意”），300 字以内`)
+    return { kind: r.kind, what: r.what.trim(), why: r.why.trim(), signal: r.signal.trim() }
+  })
+  const kinds = new Set(out.map(r => r.kind))
+  if (kinds.size !== 3) fail('三个失败场景要来自不同维度：technical（性能、并发、数据一致性）、product（体验、需求偏差、复杂度膨胀）、engineering（维护性、外部依赖）各一条')
+  record.premortem = { at: now, risks: out }
+  record.updatedAt = now
+  return record.premortem
+}
+
+// ---------- 设计规范（hlvibes 的 vibe-design）：审美方向、签名元素、设计令牌；不是替用户猜风格，而是把参考提成规则 ----------
+export function recordDesign(record, { direction, signature, tokens, references, avoid }, now) {
+  if (record.phase === 'accepted' || record.phase === 'closed') fail('这张愿望单已经验收或作废，不再改设计规范')
+  if (!isText(direction, 80)) fail('direction 必填：审美方向（如极简克制、温暖亲近、科技锋利、工业实用或自定义方向），80 字以内')
+  if (!isText(signature, 200)) fail('signature 必填：把大胆花在一个地方的签名元素（反常规字体、激进留白、独特对比、破格布局、纹理等），200 字以内')
+  const list = (v, name, min, max, len) => {
+    const a = v ?? []
+    if (!Array.isArray(a) || a.length < min || a.length > max || a.some(x => !isText(x, len))) fail(`${name} 需要 ${min}-${max} 条，每条 ${len} 字以内`)
+    return a.map(x => x.trim())
+  }
+  const out = {
+    at: now, direction: direction.trim(), signature: signature.trim(),
+    tokens: list(tokens, 'tokens', 1, 12, 200),
+    references: list(references, 'references', 0, 5, 300),
+    avoid: list(avoid, 'avoid', 0, 8, 200),
+  }
+  record.design = out
+  // 设计规范变了，待验收阶段的旧评审不再代表当前界面。
+  if (record.phase === 'verify') record.reviews = []
+  record.updatedAt = now
+  return out
 }
 
 // 决策留痕（show-me-your-work）：只追加，不改写。证据写指针，不抄整段输出。
@@ -604,8 +744,8 @@ export function board(record, lessons = []) {
 export function normalizeLesson({ mistake, fix, evidence } = {}, now) {
   if (!isText(mistake, 300)) fail('mistake 必填：反复出现的错误是什么，300 字以内')
   if (!isText(fix, 300)) fail('fix 必填：改什么结构让这个错误不再发生（断言、测试、类型、lint 或删除），300 字以内')
-  if (evidence !== undefined && (typeof evidence !== 'string' || evidence.length > 300)) fail('evidence 300 字以内，写证据指针或一句结果')
-  return { at: now, mistake: mistake.trim(), fix: fix.trim(), ...(evidence?.trim() ? { evidence: evidence.trim() } : {}) }
+  if (!isText(evidence, 300)) fail('evidence 300 字以内且必填：写证据指针（测试名、文件行或命令结果）；没有证据的教训不进项目约束')
+  return { at: now, mistake: mistake.trim(), fix: fix.trim(), evidence: evidence.trim() }
 }
 
 export function lessonBrief(lessons) {
@@ -618,6 +758,9 @@ export function handoffDoc(record, lessons = [], now) {
   const mode = WISH_MODES[record.mode ?? 'feature'] ?? WISH_MODES.feature
   const out = [`# 交接单：${record.title}`, '', `> 生成于 ${now} · 阶段：${PHASE_LABEL[record.phase] ?? record.phase} · 模式：${mode.label}`, '', '## 目标', record.goal, '', '## 接手先做', resumeHint(record, lessons), '']
   if (record.ambition) out.push('## 野心与瓶颈', ambitionLines(record.ambition), '')
+  if (record.premises?.length) out.push('## 前提与假设', ...record.premises.map(p => `- ${p}`), '')
+  if (record.premortem?.risks?.length) out.push('## 事前验尸的预警信号', ...['technical', 'product', 'engineering'].map(k => record.premortem.risks.find(r => r.kind === k)).filter(Boolean).map(r => `- [${PREMORTEM_KINDS[r.kind]}] ${r.signal}（${r.what}）`), '')
+  if (record.design) out.push('## 设计规范', `- 审美方向：${record.design.direction}`, `- 签名元素：${record.design.signature}`, ...record.design.tokens.map(t => `- 令牌：${t}`), '')
   if (record.nonGoals.length) out.push('## 非目标', ...record.nonGoals.map(g => `- ${g}`), '')
   if (record.decisions.length) out.push('## 已拍板的规则', ...record.decisions.map(d => `- ${d.question} → ${d.rule}`), '')
   if (record.assumptions.length) out.push('## 暂按建议的假设', ...record.assumptions.map(a => `- ${a.question} → ${a.rule}`), '')
@@ -656,6 +799,29 @@ const ambitionLines = (a) => {
 export function brief(record) {
   const out = [`# 愿望单：${record.title}`, '', `> 用户原话：${record.wish}`, '', '## 目标', record.goal, '']
   if (record.ambition) out.push('## 野心与瓶颈', ...ambitionLines(record.ambition), '')
+  if (record.premises?.length) out.push('## 前提与假设（不是用户的要求；哪条不成立要先告诉用户）', ...record.premises.map(p => `- ${p}`), '')
+  if (record.reuse?.length) {
+    out.push('## 复用调研（避免造轮子）')
+    for (const r of record.reuse) {
+      out.push(`- **${r.need}** → ${REUSE_DECISIONS[r.decision]}：${r.why}（搜索：${r.searched}）`)
+      for (const f of r.found) out.push(`  - [${REUSE_FITS[f.fit]}] ${f.name} — ${f.url}`)
+    }
+    out.push('')
+  }
+  if (record.premortem?.risks?.length) {
+    out.push('## 事前验尸（如果 90 天后失败了，最可能的原因）')
+    for (const k of ['technical', 'product', 'engineering']) {
+      const r = record.premortem.risks.find(x => x.kind === k)
+      if (r) out.push(`- [${PREMORTEM_KINDS[k]}] 什么失败：${r.what}；为什么：${r.why}；第一个预警信号：${r.signal}`)
+    }
+    out.push('')
+  }
+  if (record.design) {
+    out.push('## 设计规范（界面类愿望）', `- 审美方向：${record.design.direction}`, `- 签名元素（把大胆花在这里）：${record.design.signature}`, '- 设计令牌：', ...record.design.tokens.map(t => `  - ${t}`))
+    if (record.design.references.length) out.push('- 参考：', ...record.design.references.map(r => `  - ${r}`))
+    if (record.design.avoid.length) out.push('- 明确避开：', ...record.design.avoid.map(a => `  - ${a}`))
+    out.push('')
+  }
   if (record.stories?.length) out.push('## 用户故事', ...record.stories.map(s => `- ${s}`), '')
   if (record.nonGoals.length) out.push('## 非目标', ...record.nonGoals.map(g => `- ${g}`), '')
   if (record.testing?.length) out.push('## 测试接缝与验收方式', ...record.testing.map(s => `- ${s}`), '')
@@ -722,6 +888,8 @@ export function brief(record) {
     for (const e of guarded) out.push(`- ${e.at}${e.ticketId ? ` · ${e.ticketId}` : ''}：${e.floor.findings.map(f => `${f.file} ${f.rule}`).join('；')}`)
     out.push('')
   }
-  out.push('## 状态', `- 阶段：${PHASE_LABEL[record.phase] ?? record.phase}`, `- 模式：${(WISH_MODES[record.mode ?? 'feature'] ?? WISH_MODES.feature).label}`, `- 执行授权：${record.authorization ? `已获得（${record.authorization.at}）` : '未获得'}`, `- 用户验收：${record.acceptance ? `已验收（${record.acceptance.at}）${record.acceptance.note ? `：${record.acceptance.note}` : ''}` : '未验收'}`)
+  const drift = contractDrift(record)
+  out.push('## 状态', `- 阶段：${PHASE_LABEL[record.phase] ?? record.phase}`, `- 模式：${(WISH_MODES[record.mode ?? 'feature'] ?? WISH_MODES.feature).label}`, `- 执行授权：${record.authorization ? `已获得（${record.authorization.at}）` : '未获得'}`, `- 验收契约：${record.contract ? `已冻结（${record.contract.sha.slice(0, 12)}，${record.contract.at}）${drift.ok ? '' : '；授权后有判据被改过，见下'}` : '未冻结（用户授权开工时冻结）'}`, `- 用户验收：${record.acceptance ? `已验收（${record.acceptance.at}）${record.acceptance.note ? `：${record.acceptance.note}` : ''}` : '未验收'}`)
+  if (drift.changed.length) out.push('', '### 授权后被改动的判据', ...drift.changed.map(c => `- ${c.id}：原「${c.frozen}」→ 现「${c.now ?? '已删除'}」`))
   return out.join('\n') + '\n'
 }
