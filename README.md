@@ -14,6 +14,12 @@
 
 > 说明：各版本条目里的文件路径是当时的布局；当前布局见下面的「目录结构」。
 
+### v0.16.1：愿望单按会话隔离、界面可放弃当前愿望、所有预设强制带上 dsh-wish
+
+1. **新开的愿望单记住所属会话**：`wish open` 新建时把当前会话 id 写进 `sessionId`；看板与「开始做」只认本会话的活跃愿望单，新会话不再显示上一个会话的愿望。升级前没有 `sessionId` 的旧记录不跨会话展示。
+2. **界面放弃愿望**：许愿条 ⋯ 菜单新增「放弃这个愿望…」，二次确认后调用 `POST /api/wish/close`，只作废当前会话的愿望单并请模型停下；记录与已写进项目的文件保留，看板清空后输入区重新出现「许个愿」。
+3. **所有预设强制带上 dsh-wish**：[lib/force-presets.js](lib/force-presets.js) 在宿主加载时给 `agentPresets` 注册表里每个预设（包括精简·混合、PTC、标准、自定义预设，以及之后新注册的预设）追加一行 `{ id: 'wish', name: 'dsh-wish' }`；已激活的预设退役旧代并重建，新会话生效，老会话保留原代。预设已带 dsh-wish 时不重复追加。
+
 ### v0.16.0：学习 Tommy1Tang/dsh-wish——可机械检查的验收条目、EARS 句式、反例与状态覆盖
 
 通读了 [Tommy1Tang/dsh-wish](https://github.com/Tommy1Tang/dsh-wish)（MIT，判档 router + 对焦 focus + 契约检查 contract_lint 的许愿式编程）后，把与我们互补的验收契约思想接进状态机，没有引入它的 Python 内核与多角色交付链：

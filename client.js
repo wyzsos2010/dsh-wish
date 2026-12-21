@@ -63,6 +63,14 @@ window.__ModuleLoader__.load({
 .dshw-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:80;min-width:176px;display:flex;flex-direction:column;gap:1px;padding:5px;border-radius:12px;background:var(--dsw-alias-bg-layer-3,var(--dsw-alias-bg-layer-2));box-shadow:var(--dsw-elevation-panel,0 0 0 1px var(--dsw-alias-border-l2))}
 .dshw-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:18px;text-align:left;white-space:nowrap;cursor:pointer}
 .dshw-menu button:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.dshw-menu button.dshw-danger{color:var(--dsw-alias-state-error-primary)}
+.dshw-confirm{width:208px;padding:8px 8px 4px}
+.dshw-confirm p{margin:0 0 8px;color:var(--dsw-alias-label-secondary);font-size:12px;line-height:18px;white-space:normal}
+.dshw-confirm-row{display:flex;justify-content:flex-end;gap:6px}
+.dshw-menu .dshw-confirm-row button{width:auto;justify-content:center;padding:5px 10px;border-radius:8px;background:var(--dsw-alias-interactive-bg-hover);white-space:nowrap}
+.dshw-menu .dshw-confirm-row button.dshw-danger-solid{background:var(--dsw-alias-state-error-primary);color:#fff}
+.dshw-menu .dshw-confirm-row button.dshw-danger-solid:hover{filter:brightness(1.08)}
+.dshw-menu .dshw-confirm-row button:disabled{opacity:.6;cursor:default}
 .dshw-note{padding:0 8px 3px 42px;font-size:11.5px;line-height:17px;color:var(--dsw-alias-label-secondary);word-break:break-word}
 .dshw-note[data-kind="error"]{color:var(--dsw-alias-state-error-primary)}
 .dshw-retry{display:inline-flex;align-items:center;height:26px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-tertiary);font:inherit;font-size:11.5px;cursor:pointer}
@@ -226,6 +234,15 @@ window.__ModuleLoader__.load({
         return j || { ok: false, error: '服务返回异常，请重试。' }
       } catch {
         return { ok: false, error: '网络异常，没能开始，请重试。' }
+      }
+    }
+    async function closeWishFromUi(sessionId) {
+      try {
+        const r = await fetch('api/wish/close', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionId }) })
+        const j = await r.json()
+        return j || { ok: false, error: '服务返回异常，请重试。' }
+      } catch {
+        return { ok: false, error: '网络异常，没能清除，请重试。' }
       }
     }
     // 把弹层里写的愿望作为一条用户消息发进当前会话；走宿主自己的会话发送入口，不碰输入框草稿。
@@ -816,6 +833,8 @@ window.__ModuleLoader__.load({
       const [open, setOpen] = React.useState(false)
       const [menu, setMenu] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
+      const [confirming, setConfirming] = React.useState(false)
+      const [clearing, setClearing] = React.useState(false)
       const [notice, setNotice] = React.useState(null)
       const moreRef = React.useRef(null)
 
@@ -826,6 +845,7 @@ window.__ModuleLoader__.load({
           setOpen(false)
           if (menu) {
             setMenu(false)
+            setConfirming(false)
             const el = moreRef.current
             if (el && typeof el.focus === 'function') { try { el.focus() } catch { /* 焦点不是必需 */ } }
           }
@@ -877,6 +897,16 @@ window.__ModuleLoader__.load({
         say(res.ok ? '已填进输入框，按发送就开始。' : res.error, res.ok ? 'info' : 'error')
       }
       const menuAction = (fn) => () => { setMenu(false); fn() }
+      const discard = async () => {
+        if (clearing) return
+        setClearing(true); setNotice(null)
+        const j = await closeWishFromUi(sessionId)
+        setClearing(false)
+        if (!j.ok) { say(j.error || '没能清除，请重试。', 'error'); return }
+        setConfirming(false); setMenu(false)
+        if (j.warning) say(j.warning, 'error')
+        refresh(sessionId)
+      }
       const draftNewWish = () => {
         setMenu(false) // ＋ 按钮也在菜单的点击忽略区里，不主动收起会留下悬空的菜单
         const r = putDraft(sessionId, '我想再许一个新的愿望。')
@@ -908,12 +938,19 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'dshw-add', 'aria-label': '新愿望', title: '新愿望：在输入框里起草', onClick: draftNewWish }, h(Plus, { size: 14 })),
                 h('button', {
                   type: 'button', className: 'dshw-more', 'aria-label': '更多许愿操作', 'aria-haspopup': 'menu', 'aria-expanded': menu, ref: moreRef,
-                  onClick: () => { setNotice(null); setMenu(!menu) },
+                  onClick: () => { setNotice(null); setConfirming(false); setMenu(!menu) },
                 }, h(More)),
-                menu ? h('div', { className: 'dshw-menu', role: 'menu' },
+                menu && !confirming ? h('div', { className: 'dshw-menu', role: 'menu' },
                   h('button', { type: 'button', role: 'menuitem', onClick: menuAction(() => setOpen(true)) }, '查看完整看板'),
                   h('button', { type: 'button', role: 'menuitem', onClick: menuAction(draftNewWish) }, '新愿望'),
-                  h('button', { type: 'button', role: 'menuitem', onClick: menuAction(() => { const r = putDraft(sessionId, '帮我写一份交接单。'); say(r.ok ? '已填进输入框，按发送就开始写交接单。' : r.error, r.ok ? 'info' : 'error') }) }, '写交接单')) : null)),
+                  h('button', { type: 'button', role: 'menuitem', onClick: menuAction(() => { const r = putDraft(sessionId, '帮我写一份交接单。'); say(r.ok ? '已填进输入框，按发送就开始写交接单。' : r.error, r.ok ? 'info' : 'error') }) }, '写交接单'),
+                  h('button', { type: 'button', role: 'menuitem', className: 'dshw-danger', 'data-wish-discard': '1', onClick: () => { setNotice(null); setConfirming(true) } }, '放弃这个愿望…')) : null,
+                menu && confirming ? h('div', { className: 'dshw-menu', role: 'menu', 'data-wish-confirm': '1' },
+                  h('div', { className: 'dshw-confirm', role: 'group', 'aria-label': '确认放弃愿望' },
+                    h('p', null, '放弃后看板会清空，可以重新许愿。已经写进项目的文件不会删除。'),
+                    h('div', { className: 'dshw-confirm-row' },
+                      h('button', { type: 'button', role: 'menuitem', disabled: clearing || undefined, onClick: () => setConfirming(false) }, '再想想'),
+                      h('button', { type: 'button', role: 'menuitem', className: 'dshw-danger-solid', 'data-wish-discard-confirm': '1', disabled: clearing || undefined, 'aria-busy': clearing || undefined, onClick: discard }, clearing ? '正在放弃…' : '确认放弃')))) : null)),
             notice ? h('div', { className: 'dshw-note', role: 'status', 'data-kind': notice.kind }, notice.text) : null)),
         open ? h(Sheet, {
           b, primary: p, busy: busyNow, stale: snap.error || '',

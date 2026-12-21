@@ -1,4 +1,4 @@
-﻿// 看板视图模型与只读路由的自检，不依赖 DSH 运行时。
+// 看板视图模型与只读路由的自检，不依赖 DSH 运行时。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -102,33 +102,37 @@ test('看板：切片前沿、证据、连续失败与评审进度', () => {
 })
 
 // 假宿主：两个路由按 path 收进 routes；会话 cwd 由 map 决定，prompt 由 controller 记录。
-function mountHost({ cwd, empty, controller }) {
+function mountHost({ cwd, empty, controller, shared }) {
   const routes = {}
   let tool
   const ctx = {
     systemPrompt: { context() {} },
-    get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: (s) => s.cwd } : k === 'sessions' ? { get: (id) => id === 's1' ? { id, cwd, snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 12 }] } : id === 's2' ? { id, cwd: empty } : undefined } : k === 'sessionController' ? controller : undefined,
+    get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: (s) => s.cwd } : k === 'sessions' ? { get: (id) => id === 's1' ? { id, cwd, snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 12 }] } : id === 's2' ? { id, cwd: shared ? cwd : empty } : undefined } : k === 'sessionController' ? controller : undefined,
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async () => ({ answers: [] }) },
     inject: (deps, cb) => {
+      if (deps[0] === 'agentPresets') return // 假宿主没有预设注册表；预设增强另有单测
       assert.deepEqual(deps, ['connection'])
       cb({ effect: (fn) => { const entry = fn(); routes[entry.path] = entry }, connection: { fetch: { register: (entry) => entry } } })
     },
   }
   apply(ctx)
   assert.equal(tool.name, 'wish')
-  assert.deepEqual(Object.keys(routes).sort(), ['/api/wish/authorize', '/api/wish/board'])
+  assert.deepEqual(Object.keys(routes).sort(), ['/api/wish/authorize', '/api/wish/board', '/api/wish/close'])
   assert.deepEqual(routes['/api/wish/board'].methods, ['GET'])
   assert.deepEqual(routes['/api/wish/authorize'].methods, ['POST'])
+  assert.deepEqual(routes['/api/wish/close'].methods, ['POST'])
   const get = (q) => routes['/api/wish/board'].fetch(new Request('http://127.0.0.1/api/wish/board' + q))
   const post = (body) => routes['/api/wish/authorize'].fetch(new Request('http://127.0.0.1/api/wish/authorize', { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }))
-  return { get, post }
+  const close = (body) => routes['/api/wish/close'].fetch(new Request('http://127.0.0.1/api/wish/close', { method: 'POST', headers: { 'content-type': 'application/json' }, body: typeof body === 'string' ? body : JSON.stringify(body) }))
+  return { get, post, close }
 }
 
-test('看板路由：只读、按会话取项目目录、无活跃愿望单返回 null', async () => {
+test('看板路由：只读、按会话取项目目录、只显示本会话的活跃愿望单', async () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-board-'))
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-empty-'))
   const r = core.newRecord(spec, { id: 'w-c0ffee01', now: t0 })
+  r.sessionId = 's1'
   r.phase = 'ready'
   store.save(cwd, r)
   const { get } = mountHost({ cwd, empty })
@@ -150,16 +154,88 @@ test('看板路由：只读、按会话取项目目录、无活跃愿望单返�
 
   const closed = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-closed-'))
   const c = core.newRecord(spec, { id: 'w-c105ed00', now: t0 })
+  c.sessionId = 's1'
   c.phase = 'closed'
   store.save(closed, c)
   const h2 = mountHost({ cwd: closed, empty })
   assert.deepEqual(await (await h2.get('?sessionId=s1')).json(), { ok: true, board: null }, '只有作废的愿望单时不出控件')
 })
 
+test('新会话不继承旧愿望：同一项目里各看各的；没有归属的旧记录不跨会话显示，也不能被别的会话授权', async () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-iso-'))
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-iso-empty-'))
+  const legacy = core.newRecord(spec, { id: 'w-1e6ac001', now: t0 })
+  legacy.phase = 'ready'
+  store.save(cwd, legacy)
+  const first = core.newRecord(spec, { id: 'w-5e551001', now: t0 })
+  first.sessionId = 's1'; first.phase = 'ready'
+  store.save(cwd, first)
+  const prompts = []
+  const controller = { prompt: async (req) => { prompts.push(req); return { accepted: true } } }
+  const { get, post } = mountHost({ cwd, empty, controller, shared: true })
+
+  assert.equal((await (await get('?sessionId=s1')).json()).board.id, 'w-5e551001', '老会话仍看自己的愿望单')
+  assert.deepEqual(await (await get('?sessionId=s2')).json(), { ok: true, board: null }, '新会话不显示别的会话或没有归属的旧愿望')
+  assert.equal((await post({ sessionId: 's2' })).status, 409, '新会话不能替旧愿望授权')
+  assert.equal(prompts.length, 0)
+  assert.equal(store.load(cwd, 'w-5e551001').phase, 'ready')
+
+  const second = core.newRecord({ ...spec, title: '第二个愿望' }, { id: 'w-5e551002', now: '2026-12-19T11:00:00.000Z' })
+  second.sessionId = 's2'
+  store.save(cwd, second)
+  assert.equal((await (await get('?sessionId=s2')).json()).board.id, 'w-5e551002', '新会话只看自己新开的')
+  assert.equal((await (await get('?sessionId=s1')).json()).board.id, 'w-5e551001', '老会话不受新会话影响')
+})
+
+test('放弃愿望：只作废当前会话的那张并请模型停下，其他会话与磁盘记录不受牵连', async () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-discard-'))
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-discard-empty-'))
+  const a = core.newRecord(spec, { id: 'w-d15ca001', now: t0 })
+  a.sessionId = 's1'; a.phase = 'build'
+  core.mergeTickets(a, [{ id: 'A', title: '做到一半', check: 'node a.test.js' }], t0)
+  store.save(cwd, a)
+  const b = core.newRecord({ ...spec, title: '另一个会话的愿望' }, { id: 'w-d15ca002', now: t0 })
+  b.sessionId = 's2'; b.phase = 'ready'
+  store.save(cwd, b)
+  const prompts = []
+  let fail = false
+  const controller = { prompt: async (req) => { if (fail) throw Error('agent disposed'); prompts.push(req); return { accepted: true } } }
+  const { get, close } = mountHost({ cwd, empty, controller, shared: true })
+
+  assert.equal((await close('not json')).status, 400)
+  assert.equal((await close({})).status, 400)
+  assert.equal((await close({ sessionId: 'nope' })).status, 404)
+
+  let res = await close({ sessionId: 's1' })
+  assert.equal(res.status, 200)
+  assert.deepEqual(await res.json(), { ok: true, closed: true, id: 'w-d15ca001', notified: true })
+  assert.equal(store.load(cwd, 'w-d15ca001').phase, 'closed')
+  assert.equal(store.load(cwd, 'w-d15ca001').tickets[0].status, 'todo', '只作废愿望单，不删已有工作记录')
+  assert.equal(store.load(cwd, 'w-d15ca002').phase, 'ready', '不碰其他会话的愿望')
+  assert.equal(prompts.length, 1)
+  assert.equal(prompts[0].sessionId, 's1')
+  assert.equal(prompts[0].mode, 'queue')
+  assert.match(prompts[0].content[0].text, /放弃.*停下/)
+  assert.deepEqual(await (await get('?sessionId=s1')).json(), { ok: true, board: null }, '放弃后本会话看板清空')
+  assert.equal((await (await get('?sessionId=s2')).json()).board.id, 'w-d15ca002')
+  assert.equal((await close({ sessionId: 's1' })).status, 409, '没有可放弃的愿望时如实报错')
+
+  fail = true
+  res = await close({ sessionId: 's2' })
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.ok, true)
+  assert.equal(body.closed, true)
+  assert.equal(body.notified, false)
+  assert.match(body.warning, /已放弃愿望.*agent disposed/)
+  assert.equal(store.load(cwd, 'w-d15ca002').phase, 'closed', '通知失败不回滚作废')
+})
+
 test('开始做：记授权并让模型接着干，重复点击不再发消息', async () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-auth-'))
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-auth-empty-'))
   const r = core.newRecord(spec, { id: 'w-a11ce001', now: t0 })
+  r.sessionId = 's1'
   r.phase = 'ready'
   store.save(cwd, r)
   const prompts = []
@@ -192,6 +268,7 @@ test('开始做：未定稿不授权；没模型通道不落授权；模型拒�
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-deny-'))
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-deny-empty-'))
   const r = core.newRecord(spec, { id: 'w-d0c00001', now: t0 })
+  r.sessionId = 's1'
   store.save(cwd, r)
   let prompts = 0
   let mode = 'ok'
@@ -232,6 +309,7 @@ test('开始做：未定稿不授权；没模型通道不落授权；模型拒�
 test('旧版记录里写成 done 的阶段，读进来按待验收对待，磁盘文件不被偷偷改写', async () => {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-legacy-'))
   const r = core.newRecord(spec, { id: 'w-0d000001', now: t0 })
+  r.sessionId = 's1'
   r.phase = 'done'
   store.save(cwd, r)
   const loaded = store.load(cwd, 'w-0d000001')

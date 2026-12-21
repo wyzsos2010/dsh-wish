@@ -127,7 +127,7 @@ function mountClient(opts = {}) {
 
   // ---------- 假宿主：fetch、会话输入框、文档事件、计时器 ----------
   const sent = []
-  const state = { board: opts.board === undefined ? null : opts.board, boardResponse: null, authorize: opts.authorize || (() => ({ ok: true, authorized: true, phase: 'build' })), send: opts.send || (async (text) => { sent.push(text) }) }
+  const state = { board: opts.board === undefined ? null : opts.board, boardResponse: null, authorize: opts.authorize || (() => ({ ok: true, authorized: true, phase: 'build' })), close: opts.close || (() => ({ ok: true, closed: true, notified: true })), send: opts.send || (async (text) => { sent.push(text) }) }
   const fetches = []
   const windows = new Map(); const docs = new Map()
   const addL = (map) => (type, fn) => { if (!map.has(type)) map.set(type, new Set()); map.get(type).add(fn) }
@@ -157,6 +157,7 @@ function mountClient(opts = {}) {
     fetch: (url, o = {}) => {
       fetches.push({ url: String(url), opts: o })
       if (String(url).startsWith('api/wish/authorize')) return Promise.resolve({ json: () => Promise.resolve(state.authorize(JSON.parse(o.body || '{}'))) })
+      if (String(url).startsWith('api/wish/close')) return Promise.resolve({ json: () => Promise.resolve(state.close(JSON.parse(o.body || '{}'))) })
       return Promise.resolve({ json: () => Promise.resolve(state.boardResponse ? state.boardResponse() : { ok: true, board: state.board }) })
     },
     setInterval: (fn) => { const id = seq++; intervals.set(id, fn); return id },
@@ -190,6 +191,7 @@ function mountClient(opts = {}) {
     focusWindow() { for (const fn of [...(windows.get('focus') || [])]) fn({}) },
     boardGets: () => fetches.filter(f => f.url.startsWith('api/wish/board')).length,
     posts: () => fetches.filter(f => f.url.startsWith('api/wish/authorize')),
+    closes: () => fetches.filter(f => f.url.startsWith('api/wish/close')),
   }
 }
 
@@ -605,7 +607,7 @@ test('点标题打开完整看板，Esc 关闭；⋯ 菜单可看板、新愿望
   all(strip, (n) => n.type === 'button' && n.props['aria-label'] === '更多许愿操作')[0].props.onClick()
   strip = env.renderStrip()
   const menuText = text(all(strip, (n) => cls(n, 'dshw-menu'))[0] || [])
-  for (const item of ['查看完整看板', '新愿望', '写交接单']) assert.ok(menuText.includes(item), '菜单缺：' + item)
+  for (const item of ['查看完整看板', '新愿望', '写交接单', '放弃这个愿望']) assert.ok(menuText.includes(item), '菜单缺：' + item)
   buttonByText(strip, '写交接单').props.onClick()
   assert.deepEqual(env.inputCalls, [['setDraft', '帮我写一份交接单。'], ['focus']])
   strip = env.renderStrip()
@@ -626,6 +628,49 @@ test('点标题打开完整看板，Esc 关闭；⋯ 菜单可看板、新愿望
   assert.equal(all(env.renderStrip(), (n) => cls(n, 'dshw-menu')).length, 1)
   env.press('mousedown', { target: { closest: () => null } })
   assert.equal(all(env.renderStrip(), (n) => cls(n, 'dshw-menu')).length, 0)
+})
+
+test('放弃愿望：先二次确认并说明后果，确认后调用关闭接口、看板清空并回到「许个愿」；失败时保留看板并提示', async () => {
+  const env = mountClient({ board: FIX.build })
+  env.state.close = (body) => { assert.deepEqual(body, { sessionId: 's1' }); env.state.board = null; return { ok: true, closed: true, id: 'w-abcdef01', notified: true } }
+  env.renderEntry(); env.renderStrip(); await flush()
+  const more = () => all(env.renderStrip(), (n) => n.type === 'button' && n.props['aria-label'] === '更多许愿操作')[0]
+  more().props.onClick()
+  let strip = env.renderStrip()
+  buttonByText(strip, '放弃这个愿望').props.onClick()
+  strip = env.renderStrip()
+  assert.ok(text(strip).includes('已经写进项目的文件不会删除'), '确认前说清后果')
+  assert.equal(env.closes().length, 0, '还没确认，不发请求')
+  buttonByText(strip, '再想想').props.onClick()
+  strip = env.renderStrip()
+  assert.equal(env.closes().length, 0)
+  assert.ok(text(strip).includes('写交接单'), '再想想回到菜单')
+
+  buttonByText(strip, '放弃这个愿望').props.onClick()
+  strip = env.renderStrip()
+  const confirmBtn = all(strip, (n) => n.props?.['data-wish-discard-confirm'] === '1')[0]
+  assert.ok(confirmBtn, '有确认放弃按钮')
+  confirmBtn.props.onClick()
+  await flush(); await flush()
+  assert.equal(env.closes().length, 1)
+  assert.equal(env.closes()[0].opts.method, 'POST')
+  assert.equal(JSON.parse(env.closes()[0].opts.body).sessionId, 's1')
+  strip = env.renderStrip()
+  assert.equal(strip, null, '放弃后许愿条消失')
+  assert.ok(text(env.renderEntry()).includes('许个愿'), '工具行重新出现许个愿入口')
+  env.unmount()
+
+  const bad = mountClient({ board: FIX.build, close: () => ({ ok: false, error: '网络异常，没能清除，请重试。' }) })
+  bad.renderEntry(); bad.renderStrip(); await flush()
+  all(bad.renderStrip(), (n) => n.type === 'button' && n.props['aria-label'] === '更多许愿操作')[0].props.onClick()
+  buttonByText(bad.renderStrip(), '放弃这个愿望').props.onClick()
+  all(bad.renderStrip(), (n) => n.props?.['data-wish-discard-confirm'] === '1')[0].props.onClick()
+  await flush(); await flush()
+  strip = bad.renderStrip()
+  assert.ok(strip, '失败时看板不消失')
+  assert.match(text(notes(strip)[0]), /网络异常，没能清除/)
+  assert.equal(bad.state.board.id, FIX.build.id, '失败时仍显示原愿望')
+  bad.unmount()
 })
 
 test('读取失败：工具行不显示，输入框上方给重试；重试成功后恢复许愿条', async () => {

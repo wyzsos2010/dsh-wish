@@ -22,7 +22,7 @@ apply({
   userQuestions: { ask: async (req) => { asked.push(req); return { answers: answers.shift() ?? [] } } },
   tools: { register: (t) => { tool = t } },
 })
-const session = { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 7 }, { type: 'user/message', data: { source: { kind: 'runtime-context' } }, seq: 8 }] }
+const session = { id: 's-index', snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 7 }, { type: 'user/message', data: { source: { kind: 'runtime-context' } }, seq: 8 }] }
 const exec = { agent: { session }, signal: new AbortController().signal }
 const call = (args, e = exec) => tool.execute(args, e)
 const cases = [
@@ -64,6 +64,7 @@ test('open 记录 reviewFocus；tickets 记录 interfaces 并对缺失的产出�
   const focusSpec = { title: '带接口与评审重点', wish: '把导入做稳', goal: '导入表格不出错', plans: [{ name: '直接解析' }], cases: [], reviewFocus: ['并发导入同一文件时是否重复', '空文件导入的提示'] }
   const opened = await call({ action: 'open', ...focusSpec })
   assert.ok(opened.id)
+  assert.equal(JSON.parse(fs.readFileSync(path.join(cwd, '.wish', opened.id, 'wish.json'), 'utf8')).sessionId, 's-index', '新开的愿望单记住自己属于哪个会话')
   const ready = await call({ action: 'ready', id: opened.id })
   assert.equal(ready.status, 'ready')
   const t = await call({ action: 'tickets', id: opened.id, tickets: [
