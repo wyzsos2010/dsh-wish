@@ -111,7 +111,6 @@ function mountHost({ cwd, empty, controller, shared }) {
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async () => ({ answers: [] }) },
     inject: (deps, cb) => {
-      if (deps[0] === 'agentPresets') return // 假宿主没有预设注册表；预设增强另有单测
       assert.deepEqual(deps, ['connection'])
       cb({ effect: (fn) => { const entry = fn(); routes[entry.path] = entry }, connection: { fetch: { register: (entry) => entry } } })
     },

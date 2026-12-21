@@ -35,6 +35,7 @@ let id
 
 test('注册了提示、技能和工具', () => {
   assert.equal(prompt.name, 'wish:guide')
+  assert.match(prompt.text, /许愿入口是硬约束[\s\S]*不得以任务简单[\s\S]*没有 `wish`[\s\S]*尚未加载或未注入/)
   assert.equal(skill.name, 'wish-flow')
   assert.deepEqual(skills.map(s => s.name).sort(), ['wish-acceptance', 'wish-comments', 'wish-design', 'wish-diagnose', 'wish-flow', 'wish-visual'])
   assert.match(skills.find(s => s.name === 'wish-design').content, /wish design|wish \{ action:"design"/)
