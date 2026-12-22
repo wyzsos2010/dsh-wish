@@ -109,7 +109,7 @@ function mountHost({ cwd, empty, controller, shared }) {
     systemPrompt: { context() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: (s) => s.cwd } : k === 'sessions' ? { get: (id) => id === 's1' ? { id, cwd, snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 12 }] } : id === 's2' ? { id, cwd: shared ? cwd : empty } : undefined } : k === 'sessionController' ? controller : undefined,
     tools: { register(t) { tool = t } },
-    userQuestions: { ask: async () => ({ answers: [] }) },
+    userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
     inject: (deps, cb) => {
       assert.deepEqual(deps, ['connection'])
       cb({ effect: (fn) => { const entry = fn(); routes[entry.path] = entry }, connection: { fetch: { register: (entry) => entry } } })

@@ -98,7 +98,7 @@ function mount(cwd) {
     systemPrompt: { context() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     tools: { register(t) { tool = t } },
-    userQuestions: { ask: async () => ({ answers: [] }) },
+    userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
   })
   return (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 3 }] } }, signal: new AbortController().signal })
 }

@@ -95,7 +95,7 @@ test('工具层：reuse / premortem 写入愿望单，status 带出，mode deplo
     systemPrompt: { context() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     tools: { register(t) { tool = t } },
-    userQuestions: { ask: async () => ({ answers: [] }) },
+    userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
   })
   const call = (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 3 }] } }, signal: new AbortController().signal })
   const r = await call({ action: 'open', title: '发票导出', wish: '帮我把发票导成表格', goal: '能导出 CSV', plans: [{ name: 'A' }, { name: 'B' }], cases: [], mode: 'deploy' })
@@ -172,7 +172,7 @@ test('工具层：mode visual 下 design 写入愿望单与 status，错误参�
     systemPrompt: { context() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     tools: { register(t) { tool = t } },
-    userQuestions: { ask: async () => ({ answers: [] }) },
+    userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
   })
   const call = (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 3 }] } }, signal: new AbortController().signal })
   const r = await call({ action: 'open', title: '仪表盘改版', wish: '把仪表盘做得好用一点', goal: '运营能一眼看到今日异常', plans: [{ name: 'A' }, { name: 'B' }], cases: [], mode: 'visual' })

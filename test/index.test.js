@@ -19,7 +19,8 @@ const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-test-'))
 apply({
   systemPrompt: { context: (c) => { prompt = c } },
   get: (k) => k === 'skills' ? { register: (s) => { skills.push(s); if (s.name === 'wish-flow') skill = s } } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
-  userQuestions: { ask: async (req) => { asked.push(req); return { answers: answers.shift() ?? [] } } },
+  // 开工确认卡由用户点「开始做」；场景题仍按 answers 脚本作答。
+  userQuestions: { ask: async (req) => { asked.push(req); const q = req.questions?.[0]; if (q?.header === '许愿 · 确认开工') return { answers: [{ id: q.id, selected: ['开始做'] }] }; return { answers: answers.shift() ?? [] } } },
   tools: { register: (t) => { tool = t } },
 })
 const session = { id: 's-index', snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 7 }, { type: 'user/message', data: { source: { kind: 'runtime-context' } }, seq: 8 }] }
@@ -38,6 +39,7 @@ test('注册了提示、技能和工具', () => {
   assert.match(prompt.text, /许愿入口是硬约束[\s\S]*不得以任务简单[\s\S]*没有 `wish`[\s\S]*尚未加载或未注入/)
   assert.equal(skill.name, 'wish-flow')
   assert.deepEqual(skills.map(s => s.name).sort(), ['wish-acceptance', 'wish-comments', 'wish-design', 'wish-diagnose', 'wish-flow', 'wish-visual'])
+  assert.ok(skills.every(s => s.source === 'runtime' && s.provider === 'dsh-wish'), 'dsh-skill 读取时要求 source/provider 为字符串')
   assert.match(skills.find(s => s.name === 'wish-design').content, /wish design|wish \{ action:"design"/)
   assert.match(skills.find(s => s.name === 'wish-visual').content, /visual\/server\.cjs/)
   assert.match(skills.find(s => s.name === 'wish-diagnose').content, /diagnose\/scan\.cjs/)
