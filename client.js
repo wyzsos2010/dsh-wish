@@ -255,7 +255,8 @@ window.__ModuleLoader__.load({
       } catch { conversation = undefined }
       if (!conversation || typeof conversation.send !== 'function') return { ok: false, error: '当前环境不支持从弹层直接发送，请在下方输入框里写下你的愿望。' }
       try {
-        await conversation.send(text)
+        // 前端许愿框的显式触发标记：后端只认这个前缀或用户自己输入的触发词。
+        await conversation.send('使用dsh-wish：' + text)
       } catch (e) {
         return { ok: false, error: '没发出去：' + ((e && e.message) || String(e)) + '。愿望还在框里，可以再试一次。' }
       }

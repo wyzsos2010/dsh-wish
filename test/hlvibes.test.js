@@ -97,7 +97,7 @@ test('工具层：reuse / premortem 写入愿望单，status 带出，mode deplo
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
   })
-  const call = (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 3 }] } }, signal: new AbortController().signal })
+  const call = (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '许愿做一个测试' }] }, seq: 3 }] } }, signal: new AbortController().signal })
   const r = await call({ action: 'open', title: '发票导出', wish: '帮我把发票导成表格', goal: '能导出 CSV', plans: [{ name: 'A' }, { name: 'B' }], cases: [], mode: 'deploy' })
   assert.equal(r.mode, 'deploy')
   assert.match(r.modeStart, /部署门禁/)
@@ -174,7 +174,7 @@ test('工具层：mode visual 下 design 写入愿望单与 status，错误参�
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
   })
-  const call = (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 3 }] } }, signal: new AbortController().signal })
+  const call = (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '许愿做一个测试' }] }, seq: 3 }] } }, signal: new AbortController().signal })
   const r = await call({ action: 'open', title: '仪表盘改版', wish: '把仪表盘做得好用一点', goal: '运营能一眼看到今日异常', plans: [{ name: 'A' }, { name: 'B' }], cases: [], mode: 'visual' })
   const id = r.id
   let d = await call({ action: 'design', id, direction: '极简克制', signature: '超大留白加一个发丝分隔线', tokens: ['配色：主色 #5E6AD2；背景 #F7F7F8', '正文 15px / 行高 1.5', '间距 4/8/12/16/24/32'] })

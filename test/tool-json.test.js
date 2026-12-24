@@ -26,7 +26,7 @@ test('open 成功返回的值可无损 JSON 化，不夹带 undefined', async ()
     tools: { register: (t) => { tool = t } },
     inject: () => {},
   })
-  const session = { id: 's-json', snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 1 }] }
+  const session = { id: 's-json', snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '许愿做一个测试' }] }, seq: 1 }] }
   const res = await tool.execute({
     action: 'open', title: '无损 JSON 回归', wish: '验证工具返回值', goal: '返回值能被 DSH 校验通过',
     plans: [{ name: '网页' }, { name: '命令行' }],

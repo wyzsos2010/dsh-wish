@@ -143,7 +143,7 @@ function mount(cwd) {
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
   })
-  return (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 3 }] } }, signal: new AbortController().signal })
+  return (args) => tool.execute(args, { agent: { session: { snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '许愿做一个测试' }] }, seq: 3 }] } }, signal: new AbortController().signal })
 }
 async function opened(call, extra = {}) {
   const r = await call({ action: 'open', title: '收银台', wish: '做个能收钱的', goal: '能收钱', plans: [{ name: 'A' }, { name: 'B' }], cases: [], ...extra })

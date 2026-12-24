@@ -23,7 +23,7 @@ apply({
   userQuestions: { ask: async (req) => { asked.push(req); const q = req.questions?.[0]; if (q?.header === '许愿 · 确认开工') return { answers: [{ id: q.id, selected: ['开始做'] }] }; return { answers: answers.shift() ?? [] } } },
   tools: { register: (t) => { tool = t } },
 })
-const session = { id: 's-index', snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 7 }, { type: 'user/message', data: { source: { kind: 'runtime-context' } }, seq: 8 }] }
+const session = { id: 's-index', snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '许愿做一个订阅收银台' }] }, seq: 7 }, { type: 'user/message', data: { source: { kind: 'runtime-context' } }, seq: 8 }] }
 const exec = { agent: { session }, signal: new AbortController().signal }
 const call = (args, e = exec) => tool.execute(args, e)
 const cases = [
@@ -36,7 +36,7 @@ let id
 
 test('注册了提示、技能和工具', () => {
   assert.equal(prompt.name, 'wish:guide')
-  assert.match(prompt.text, /许愿入口是硬约束[\s\S]*不得以任务简单[\s\S]*没有 `wish`[\s\S]*尚未加载或未注入/)
+  assert.match(prompt.text, /显式入口，不是自动流程[\s\S]*使用dsh-wish[\s\S]*许愿做一个[\s\S]*不得调用 `wish`[\s\S]*没有 `wish`[\s\S]*尚未加载或未注入/)
   assert.equal(skill.name, 'wish-flow')
   assert.deepEqual(skills.map(s => s.name).sort(), ['wish-acceptance', 'wish-comments', 'wish-design', 'wish-diagnose', 'wish-flow', 'wish-visual'])
   assert.ok(skills.every(s => s.source === 'runtime' && s.provider === 'dsh-wish'), 'dsh-skill 读取时要求 source/provider 为字符串')

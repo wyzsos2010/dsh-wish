@@ -12,6 +12,13 @@
 
 ## 版本变更
 
+### v0.16.4：改为显式触发，不再自动进入许愿流程
+
+- 只有两种情况启用 dsh-wish：用户在前端点击「许愿」框许愿（发送消息带前缀「使用dsh-wish：」）；或用户当前消息里含「使用dsh-wish」/「许愿做一个」。
+- 未触发时：系统提示不再要求模型调用 wish；模型自行调用会被 `wish` 工具直接拒绝（`triggered:false`）；宿主门禁不拦截写操作、不弹许愿卡。
+- 已触发的会话在愿望单未作废期间可继续调用 wish（next / ready / authorize / evidence 等），不必每轮重复触发词。
+- 自检 136 项全部通过。
+
 ### v0.16.3：宿主侧硬门禁，标准模式授权前写操作一律拦截并强制弹许愿卡
 
 - 修复 `wish open` 返回值带显式 `undefined` 被 DSH 判为 `value is not lossless JSON` 的问题（新增 `test/tool-json.test.js`）。

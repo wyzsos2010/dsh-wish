@@ -29,7 +29,7 @@ function harness(askImpl) {
     on: (event, fn) => { if (event === 'tools/pre-execute') pre = fn; return () => {} },
   }
   apply(ctx)
-  const events = [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '做一个测试用的番茄钟' }] }, seq: 7 }]
+  const events = [{ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '许愿做一个测试用的番茄钟' }] }, seq: 7 }]
   const session = { id: 's-gate', header: {}, snapshotEvents: () => events }
   const agent = { session, wishVisible: true }
   const signal = new AbortController().signal
@@ -62,7 +62,7 @@ test('授权前：只读与 wish 放行；第一次写操作弹出许愿卡并�
   const [rec] = h.records()
   assert.ok(rec.id)
   assert.equal(rec.sessionId, 's-gate')
-  assert.equal(rec.title, '做一个测试用的番茄钟')
+  assert.equal(rec.title, '许愿做一个测试用的番茄钟')
   assert.equal(rec.phase, 'clarify')
   assert.equal(rec.authorization, null)
   assert.equal(rec.gate.via, 'forced-card')
@@ -235,7 +235,7 @@ test('卡片被关掉或取消：不落盘、同一轮不再骚扰；下一轮�
   assert.equal(h.records().length, 0)
   await h.invoke('write')
   assert.equal(h.asked.length, 1, '同一轮不重复弹卡')
-  h.events.push({ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '还是做一下吧' }] }, seq: 9 })
+  h.events.push({ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '许愿做一个测试用的番茄钟' }] }, seq: 9 })
   await h.invoke('write')
   assert.equal(h.asked.length, 2, '新的一轮重新弹')
 })
@@ -257,4 +257,27 @@ test('并行多个写调用只弹一张卡；子代理和看不到 wish 的会�
   h.session.header = {}
   h.agent.wishVisible = false
   assert.equal(await h.invoke('write'), undefined)
+})
+
+test('触发条件：只有许愿框前缀或触发词才启用；普通任务不弹卡、不拦写、wish 工具直接拒绝', async () => {
+  const h = harness()
+  h.events[0].data.content[0].text = '帮我写一个番茄钟'
+  assert.equal(await h.invoke('write'), undefined, '普通任务不拦写')
+  assert.equal(h.asked.length, 0, '普通任务不弹许愿卡')
+  const refused = await h.tool.execute({ action: 'open', title: '番茄钟', wish: '做个番茄钟', goal: '能用', plans: [{ name: 'A' }], cases: [] }, { agent: h.agent, signal: h.signal })
+  assert.equal(refused.status, 'error')
+  assert.equal(refused.triggered, false)
+  assert.equal(h.records().length, 0, '未触发时不产生愿望单')
+
+  h.events.push({ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '使用dsh-wish 做个番茄钟' }] }, seq: 9 })
+  const denied = await h.invoke('write')
+  assert.ok(denied && denied.info.code === 'WISH_GATE', '带触发词时进入门禁并弹卡')
+  assert.equal(h.asked.length, 1)
+  assert.equal(h.records().length, 1)
+
+  // 流程进行中：下一轮用户说“开始做”不带触发词，仍可继续调用 wish。
+  h.events.push({ type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: '开始做吧' }] }, seq: 10 })
+  assert.equal(h.guard(h.call('write')) === undefined, false, '有未作废愿望单时门禁仍生效')
+  const st = await h.tool.execute({ action: 'status' }, { agent: h.agent, signal: h.signal })
+  assert.equal(st.status, 'ok', '流程进行中允许 wish status')
 })
