@@ -1,4 +1,4 @@
-// v0.14 自检：复用调研（wish reuse）、事前验尸（wish premortem）、上线发布模式（mode deploy）。
+﻿// v0.14 自检：复用调研（wish reuse）、事前验尸（wish premortem）、上线发布模式（mode deploy）。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -92,7 +92,7 @@ test('工具层：reuse / premortem 写入愿望单，status 带出，mode deplo
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-v14-'))
   let tool
   apply({
-    systemPrompt: { context() {} },
+    systemPrompt: { section() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },
@@ -169,7 +169,7 @@ test('工具层：mode visual 下 design 写入愿望单与 status，错误参�
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-v15-'))
   let tool
   apply({
-    systemPrompt: { context() {} },
+    systemPrompt: { section() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },

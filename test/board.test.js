@@ -1,4 +1,4 @@
-// 看板视图模型与只读路由的自检，不依赖 DSH 运行时。
+﻿// 看板视图模型与只读路由的自检，不依赖 DSH 运行时。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -106,7 +106,7 @@ function mountHost({ cwd, empty, controller, shared }) {
   const routes = {}
   let tool
   const ctx = {
-    systemPrompt: { context() {} },
+    systemPrompt: { section() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: (s) => s.cwd } : k === 'sessions' ? { get: (id) => id === 's1' ? { id, cwd, snapshotEvents: () => [{ type: 'user/message', data: { source: { kind: 'user' } }, seq: 12 }] } : id === 's2' ? { id, cwd: shared ? cwd : empty } : undefined } : k === 'sessionController' ? controller : undefined,
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },

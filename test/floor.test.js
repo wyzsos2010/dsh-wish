@@ -1,4 +1,4 @@
-// 质量线守护自检：纯 diff 扫描 + 在临时 git 仓库里走一遍工具流程。
+﻿// 质量线守护自检：纯 diff 扫描 + 在临时 git 仓库里走一遍工具流程。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -95,7 +95,7 @@ function makeRepo() {
 function mount(cwd) {
   let tool
   apply({
-    systemPrompt: { context() {} },
+    systemPrompt: { section() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },

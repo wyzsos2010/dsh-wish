@@ -1,4 +1,4 @@
-// v0.13 自检：验收契约冻结与判据漂移、前提、三振、现场清点（closeout）与技术债台账（debt）。
+﻿// v0.13 自检：验收契约冻结与判据漂移、前提、三振、现场清点（closeout）与技术债台账（debt）。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -138,7 +138,7 @@ function makeRepo(files = {}) {
 function mount(cwd) {
   let tool
   apply({
-    systemPrompt: { context() {} },
+    systemPrompt: { section() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     tools: { register(t) { tool = t } },
     userQuestions: { ask: async (req) => { const q = req.questions?.[0]; return { answers: q?.header === '许愿 · 确认开工' ? [{ id: q.id, selected: ['开始做'] }] : [] } } },

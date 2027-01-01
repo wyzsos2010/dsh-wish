@@ -1,4 +1,4 @@
-// 宿主侧硬门禁自检：标准模式这类能看到 wish 的根会话，授权前写操作一律被拦；第一次要写时由插件直接弹许愿卡。
+﻿// 宿主侧硬门禁自检：标准模式这类能看到 wish 的根会话，授权前写操作一律被拦；第一次要写时由插件直接弹许愿卡。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -11,7 +11,7 @@ function harness(askImpl) {
   const asked = []
   let tool, guard, pre
   const ctx = {
-    systemPrompt: { context() {} },
+    systemPrompt: { section() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     userQuestions: { ask: async (req) => {
       asked.push(req)
@@ -280,4 +280,16 @@ test('触发条件：只有许愿框前缀或触发词才启用；普通任务�
   assert.equal(h.guard(h.call('write')) === undefined, false, '有未作废愿望单时门禁仍生效')
   const st = await h.tool.execute({ action: 'status' }, { agent: h.agent, signal: h.signal })
   assert.equal(st.status, 'ok', '流程进行中允许 wish status')
+})
+
+test('网络类工具（web / MCP / 浏览器）在授权前也不受许愿门禁拦截，写操作照旧被拦', async () => {
+  const h = harness()
+  await h.invoke('write')
+  const askedBefore = h.asked.length
+  for (const name of ['web_search', 'web_fetch', 'mcp__github__get_me', 'mcp__misakanet__misakanet_search', 'bcdp_help']) {
+    assert.equal(await h.invoke(name), undefined, `${name} 应放行`)
+  }
+  assert.equal(h.asked.length, askedBefore, '网络工具不触发许愿卡')
+  assert.ok(await h.invoke('write'), '写操作仍被拦')
+  assert.ok(await h.invoke('pwsh'), 'pwsh 仍被拦')
 })

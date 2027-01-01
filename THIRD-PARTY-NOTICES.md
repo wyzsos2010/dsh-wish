@@ -6,6 +6,8 @@ dsh-wish v0.15.8 adapts the following MIT-licensed material:
 - **obra/superpowers** — methodology distilled into `skills/wish-flow/SKILL.md` in v0.15.6–v0.15.7. Copyright (c) 2025 Jesse Vincent.
 - **Tommy1Tang/dsh-wish** — acceptance-criteria lint rules (E1–E8, S1, W1/W2), EARS phrasing and the dropped-clause reason codes, rewritten in JavaScript as `lib/acceptance.js` and distilled into `skills/wish-acceptance/SKILL.md` and `skills/wish-flow/SKILL.md` in v0.16.0. Copyright (c) 2026 tommytang. MIT.
 
+- **misakadengdeng/DSH-ParallaxWish** — task-continuity memory (`flow` start/continue/close, revise-one-choice, in-memory decision store limits) adapted from its `decisions.js` and flow handling into `lib/continuity.js` and the `flow` branch in `lib/index.js`. Copyright (c) 2026 dsh-parallax contributors. MIT. Upstream commit 80c02b25. No upstream branding, package name or tool name is included.
+
 MIT License
 
 Copyright (c) 2026 HowieWood

@@ -12,6 +12,15 @@
 
 ## 版本变更
 
+### v0.17.0：任务连续性（flow），并给显式触发收尾
+
+- 新增选项 `flow`（只记在当前会话内存里，不落盘、不授予授权）：`start` 开始记录；`continue` 带 `taskId` 继续同一目标，已选过的不再问；`revise` 只复问指定的那一项，其余决定保留；`close` 收尾这份记录，不影响愿望单本身。适配自 [DSH-ParallaxWish](https://github.com/misakadengdeng/DSH-ParallaxWish)（MIT，commit 80c02b25）的 `decisions.js`，见 `lib/continuity.js`。
+- 连续性只保存每个场景的选择短标签（单任务最多 4 个、最多 8 项、标签 80 字以内）；存不下或超限时返回 `continuity.saved:false`，并如实提示模型不要承诺「下次还记得」。复问后用户改选“暂时拿不准”时，旧决定作废、只记假设，并从任务选择里移除。`config.continuity === false` 可整体关闭。
+- 续做同一目标但目标文字对不上、`taskId` 已关闭或不在当前会话、`revise` 指向未选或已移除的项时，一律返回 `deferred`，不弹卡、不沿用旧选择。
+- 显式触发的收尾：wish 引导改用 `systemPrompt.section`，只在系统提示里下发一次，不再每轮作为 runtime context 重复注入；授权前的写操作门禁放行网络类工具（`web_`、`mcp__`、`bcdp_` 前缀）；工具描述精简为显式触发说明。
+- 旧测试的假 ctx 跟上 `systemPrompt.section`，并新增 `test/continuity.test.js`；全量自检 141 项全部通过。
+- 说明：任务连续性已由假 ctx 集成测试覆盖；真实 DSH 桌面会话里的点卡实测尚未完成（当前桌面宿主仍加载旧插件，需重启后补测）。
+
 ### v0.16.4：改为显式触发，不再自动进入许愿流程
 
 - 只有两种情况启用 dsh-wish：用户在前端点击「许愿」框许愿（发送消息带前缀「使用dsh-wish：」）；或用户当前消息里含「使用dsh-wish」/「许愿做一个」。

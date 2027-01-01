@@ -17,7 +17,7 @@ let tool, skill, prompt
 const skills = []
 const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-test-'))
 apply({
-  systemPrompt: { context: (c) => { prompt = c } },
+  systemPrompt: { section: (c) => { prompt = c } },
   get: (k) => k === 'skills' ? { register: (s) => { skills.push(s); if (s.name === 'wish-flow') skill = s } } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
   // 开工确认卡由用户点「开始做」；场景题仍按 answers 脚本作答。
   userQuestions: { ask: async (req) => { asked.push(req); const q = req.questions?.[0]; if (q?.header === '许愿 · 确认开工') return { answers: [{ id: q.id, selected: ['开始做'] }] }; return { answers: answers.shift() ?? [] } } },

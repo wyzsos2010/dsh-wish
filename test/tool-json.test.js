@@ -1,4 +1,4 @@
-// 回归：DSH 要求工具返回无损 JSON；显式 undefined 会被判为无效输出，即使 JSON.stringify 会把它丢掉。
+﻿// 回归：DSH 要求工具返回无损 JSON；显式 undefined 会被判为无效输出，即使 JSON.stringify 会把它丢掉。
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -20,7 +20,7 @@ test('open 成功返回的值可无损 JSON 化，不夹带 undefined', async ()
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'wish-json-'))
   let tool
   apply({
-    systemPrompt: { context() {} },
+    systemPrompt: { section() {} },
     get: (k) => k === 'skills' ? { register() {} } : k === 'workingDirectory' ? { get: () => cwd } : undefined,
     userQuestions: { ask: async (req) => ({ answers: [{ id: req.questions[0].id, selected: ['暂时拿不准，先按你的建议'] }] }) },
     tools: { register: (t) => { tool = t } },
